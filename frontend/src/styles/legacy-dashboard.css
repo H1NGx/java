@@ -109,6 +109,14 @@ a {
   background: linear-gradient(135deg, #1a5fb4, #3584e4);
 }
 
+.legacy-workspace.nurse-dashboard .nav {
+  background: linear-gradient(135deg, #116466, #2c9c94);
+}
+
+.legacy-workspace.nurse-dashboard .tit {
+  background: linear-gradient(135deg, #116466, #2c9c94);
+}
+
 .legacy-workspace.admin-dashboard .nav {
   display: flex;
   flex-direction: column;
@@ -121,6 +129,14 @@ a {
 
 .legacy-workspace #admin-overview {
   background-image: url("/legacy/img/profile.png");
+}
+
+.legacy-workspace #nurse-checkin {
+  background-image: url("/legacy/img/schedule.png");
+}
+
+.legacy-workspace #nurse-inpatient {
+  background-image: url("/legacy/img/患者管理.png");
 }
 
 .legacy-workspace.admin-dashboard .admin-logout-row {
@@ -303,6 +319,65 @@ a {
 .legacy-workspace .admin-edit-form .el-input,
 .legacy-workspace .admin-edit-form .el-input-number {
   width: 100%;
+}
+
+.legacy-workspace .nurse-panel {
+  padding: 18px;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 2px 15px rgba(0, 0, 0, 0.05);
+}
+
+.legacy-workspace .nurse-panel-header,
+.legacy-workspace .nurse-toolbar,
+.legacy-workspace .nurse-row-actions {
+  display: flex;
+  align-items: center;
+}
+
+.legacy-workspace .nurse-panel-header {
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.legacy-workspace .nurse-panel-header h3 {
+  margin: 0 0 4px;
+  color: #116466;
+  font-size: 20px;
+}
+
+.legacy-workspace .nurse-panel-header p {
+  margin: 0;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.legacy-workspace .nurse-toolbar {
+  width: min(420px, 100%);
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.legacy-workspace .nurse-toolbar .el-input {
+  flex: 1;
+}
+
+.legacy-workspace .nurse-table {
+  width: 100%;
+}
+
+.legacy-workspace .nurse-row-actions {
+  justify-content: center;
+  gap: 8px;
+}
+
+.legacy-workspace .nurse-detail-table {
+  margin-top: 16px;
+}
+
+.legacy-workspace .nurse-care-form {
+  margin-bottom: 16px;
 }
 
 .legacy-workspace .tit {
@@ -507,8 +582,8 @@ a {
 }
 
 .legacy-workspace .appointment-action-col {
-  width: 430px;
-  min-width: 430px;
+  width: 560px;
+  min-width: 560px;
 }
 
 .legacy-workspace .order-action-col {
@@ -755,6 +830,11 @@ a {
 
 .legacy-workspace .secondary-action {
   background: linear-gradient(to right, #2563eb, #06b6d4);
+}
+
+.legacy-workspace .pickup-note {
+  margin-left: 16px;
+  color: #64748b;
 }
 
 .legacy-modal {
@@ -1156,6 +1236,16 @@ a {
   }
 
   .legacy-workspace .admin-toolbar {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .legacy-workspace .nurse-panel-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .legacy-workspace .nurse-toolbar {
     width: 100%;
     justify-content: flex-start;
   }

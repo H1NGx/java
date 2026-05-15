@@ -134,6 +134,31 @@ public class DoctorController {
         return ActionResult.ok("ok", Map.of("appointments", appointments));
     }
 
+    @PutMapping("/appointments/{id}/complete")
+    public ActionResult completeConsultation(@PathVariable Long id, HttpSession session) {
+        Long doctorId = getDoctorId(session);
+        Appointment appointment = appointmentMapper.selectById(id);
+        if (appointment == null) return ActionResult.fail("预约不存在");
+        if (!Objects.equals(appointment.getDoctorId(), doctorId)) return ActionResult.fail("无权操作该预约");
+        if (!"就诊中".equals(appointment.getStatus())) return ActionResult.fail("只有就诊中的预约可以完成就诊");
+        if (medicalRecordMapper.getRecordByAppointmentId(id) == null) {
+            MedicalRecord record = treatmentController.createMedicalRecord(
+                    appointment.getPatientId(),
+                    doctorId,
+                    id,
+                    "常规就诊完成",
+                    "按医嘱随访",
+                    "无处方",
+                    null
+            );
+            record.setStatus("已完成");
+            record.setEndAt(LocalDateTime.now());
+            medicalRecordMapper.insert(record);
+        }
+        appointmentMapper.updateStatus(id, "已完成");
+        return ActionResult.ok("就诊已完成");
+    }
+
     @PostMapping("/prescriptions")
     public ActionResult submitPrescription(@RequestBody Map<String, Object> body, HttpSession session) {
         Long doctorId = getDoctorId(session);

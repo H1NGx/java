@@ -47,6 +47,12 @@ public class Doctor {
     @TableField(exist = false)
     private String loginStatus;
 
+    @TableField(exist = false)
+    private List<Long> nurseIds;
+
+    @TableField(exist = false)
+    private String nurseNames;
+
     public Doctor(Long doctorId, Long departmentId, String name, Integer age,
                   String gender, String contact, String idCard) {
         this.doctorId = doctorId;

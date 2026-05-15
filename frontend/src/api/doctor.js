@@ -3,6 +3,7 @@ import api from './index'
 export const getInpatients = () => api.get('/doctor/inpatients')
 export const discharge = (data) => api.put('/doctor/discharge', data)
 export const getDoctorAppointments = (date) => api.get('/doctor/appointments', { params: { date } })
+export const completeConsultation = (appointmentId) => api.put(`/doctor/appointments/${appointmentId}/complete`)
 export const submitPrescription = (data) => api.post('/doctor/prescriptions', data)
 export const getDoctorPrescriptions = (patientName) => api.get('/doctor/prescriptions', { params: { patientName } })
 export const getDoctorPrescriptionDetail = (id) => api.get(`/doctor/prescriptions/${id}`)

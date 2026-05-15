@@ -153,7 +153,7 @@ const currentYear = new Date().getFullYear()
 const formRef = ref(null)
 const role = computed(() => {
   const queryRole = route.query.role
-  return ['doctor', 'admin', 'staff'].includes(queryRole) ? 'staff' : 'patient'
+  return ['doctor', 'admin', 'staff', 'nurse'].includes(queryRole) ? 'staff' : 'patient'
 })
 const roleMeta = computed(() => {
   const metas = {
@@ -165,10 +165,11 @@ const roleMeta = computed(() => {
 const homeByRole = {
   patient: '/patient/appointments',
   doctor: '/doctor/treatment',
+  nurse: '/nurse/check-ins',
   admin: '/admin/dashboard'
 }
 const accountPlaceholder = computed(() => role.value === 'staff'
-  ? '管理员输入admin，医生输入dc000001格式账号'
+  ? '管理员输入admin，医生输入dc000001，护士输入nur000001'
   : '请输入p000001格式患者账号'
 )
 const loading = ref(false)

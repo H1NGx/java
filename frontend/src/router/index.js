@@ -41,6 +41,25 @@ const routes = [
     component: () => import('../views/doctor/DoctorPersonalInfoPage.vue'),
     meta: { requiresAuth: true, role: 'doctor' }
   },
+  // 护士端
+  {
+    path: '/nurse/check-ins',
+    name: 'NurseCheckInQueuePage',
+    component: () => import('../views/nurse/NurseCheckInQueuePage.vue'),
+    meta: { requiresAuth: true, role: 'nurse' }
+  },
+  {
+    path: '/nurse/drug-orders',
+    name: 'NurseDrugOrderPage',
+    component: () => import('../views/nurse/NurseDrugOrderPage.vue'),
+    meta: { requiresAuth: true, role: 'nurse' }
+  },
+  {
+    path: '/nurse/inpatients',
+    name: 'NurseInpatientCarePage',
+    component: () => import('../views/nurse/NurseInpatientCarePage.vue'),
+    meta: { requiresAuth: true, role: 'nurse' }
+  },
   // 患者端
   {
     path: '/patient/appointments',

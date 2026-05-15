@@ -4,14 +4,20 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.emr.application.dto.ActionResult;
 import com.emr.domain.entity.AdminAccount;
+import com.emr.domain.entity.AdmissionNurseRelation;
 import com.emr.domain.entity.AdmissionRecord;
 import com.emr.domain.entity.Appointment;
+import com.emr.domain.entity.CheckInRecord;
 import com.emr.domain.entity.Department;
 import com.emr.domain.entity.Doctor;
 import com.emr.domain.entity.DoctorAccount;
+import com.emr.domain.entity.DoctorNurseRelation;
 import com.emr.domain.entity.Drug;
 import com.emr.domain.entity.MedicalRecord;
 import com.emr.domain.entity.MedicationOrder;
+import com.emr.domain.entity.Nurse;
+import com.emr.domain.entity.NurseAccount;
+import com.emr.domain.entity.NursingRecord;
 import com.emr.domain.entity.OrderDetail;
 import com.emr.domain.entity.Patient;
 import com.emr.domain.entity.PatientAccount;
@@ -20,12 +26,18 @@ import com.emr.domain.entity.Ward;
 import com.emr.infrastructure.mapper.AdminAccountMapper;
 import com.emr.infrastructure.mapper.AdmissionRecordMapper;
 import com.emr.infrastructure.mapper.AppointmentMapper;
+import com.emr.infrastructure.mapper.AdmissionNurseRelationMapper;
+import com.emr.infrastructure.mapper.CheckInRecordMapper;
 import com.emr.infrastructure.mapper.DepartmentMapper;
 import com.emr.infrastructure.mapper.DoctorAccountMapper;
 import com.emr.infrastructure.mapper.DoctorMapper;
+import com.emr.infrastructure.mapper.DoctorNurseRelationMapper;
 import com.emr.infrastructure.mapper.DrugMapper;
 import com.emr.infrastructure.mapper.MedicalRecordMapper;
 import com.emr.infrastructure.mapper.MedicationOrderMapper;
+import com.emr.infrastructure.mapper.NurseAccountMapper;
+import com.emr.infrastructure.mapper.NurseMapper;
+import com.emr.infrastructure.mapper.NursingRecordMapper;
 import com.emr.infrastructure.mapper.OrderDetailMapper;
 import com.emr.infrastructure.mapper.PatientAccountMapper;
 import com.emr.infrastructure.mapper.PatientMapper;
@@ -63,6 +75,9 @@ public class AdminController {
     private final DepartmentMapper departmentMapper;
     private final DoctorMapper doctorMapper;
     private final DoctorAccountMapper doctorAccountMapper;
+    private final NurseMapper nurseMapper;
+    private final NurseAccountMapper nurseAccountMapper;
+    private final DoctorNurseRelationMapper doctorNurseRelationMapper;
     private final PatientMapper patientMapper;
     private final PatientAccountMapper patientAccountMapper;
     private final DrugMapper drugMapper;
@@ -72,6 +87,9 @@ public class AdminController {
     private final MedicalRecordMapper medicalRecordMapper;
     private final MedicationOrderMapper medicationOrderMapper;
     private final AdmissionRecordMapper admissionRecordMapper;
+    private final AdmissionNurseRelationMapper admissionNurseRelationMapper;
+    private final CheckInRecordMapper checkInRecordMapper;
+    private final NursingRecordMapper nursingRecordMapper;
     private final OrderDetailMapper orderDetailMapper;
 
     @GetMapping("/summary")
@@ -88,6 +106,7 @@ public class AdminController {
         summary.put("adminCount", adminAccountMapper.selectCount(null));
         summary.put("departmentCount", departmentMapper.selectCount(null));
         summary.put("doctorCount", doctorMapper.selectCount(null));
+        summary.put("nurseCount", nurseMapper.selectCount(null));
         summary.put("patientCount", patientMapper.selectCount(null));
         summary.put("drugCount", drugMapper.selectCount(null));
         summary.put("wardCount", wardMapper.selectCount(null));
@@ -191,6 +210,9 @@ public class AdminController {
         if (doctorMapper.selectCount(new QueryWrapper<Doctor>().eq("department_id", id)) > 0) {
             return ActionResult.fail("该科室下仍有医生，不能删除");
         }
+        if (nurseMapper.selectCount(new QueryWrapper<Nurse>().eq("department_id", id)) > 0) {
+            return ActionResult.fail("该科室下仍有护士，不能删除");
+        }
         return deleteResult(() -> departmentMapper.deleteById(id), "科室已删除");
     }
 
@@ -214,6 +236,7 @@ public class AdminController {
         List<Doctor> doctors = doctorMapper.selectList(wrapper);
         attachDepartmentNames(doctors);
         attachDoctorAccounts(doctors);
+        attachDoctorNurses(doctors);
         String status = asString(loginStatus);
         if (!isBlank(status)) {
             doctors = doctors.stream()
@@ -232,6 +255,8 @@ public class AdminController {
         if (isBlank(doctor.getName())) return ActionResult.fail("医生姓名不能为空");
         ActionResult validation = validateDoctor(doctor, null);
         if (validation != null) return validation;
+        ActionResult nurseValidation = validateDoctorNurseAssignment(doctor, asLongList(body.get("nurseIds")));
+        if (nurseValidation != null) return nurseValidation;
         doctorMapper.insert(doctor);
 
         DoctorAccount account = new DoctorAccount();
@@ -248,10 +273,12 @@ public class AdminController {
             return ActionResult.fail("医生登录账号已存在");
         }
         doctorAccountMapper.insert(account);
+        syncDoctorNurses(doctor.getDoctorId(), asLongList(body.get("nurseIds")));
         return ActionResult.ok("医生已新增", Map.of("doctor", doctor, "account", account));
     }
 
     @PutMapping("/doctors/{id}")
+    @Transactional
     public ActionResult updateDoctor(@PathVariable Long id, @RequestBody Map<String, Object> body,
                                      HttpSession session) {
         ActionResult denied = requireAdmin(session);
@@ -260,7 +287,12 @@ public class AdminController {
         doctor.setDoctorId(id);
         ActionResult validation = validateDoctor(doctor, id);
         if (validation != null) return validation;
-        return mutationResult(doctorMapper.updateById(doctor), "医生已更新", "医生不存在或未变更");
+        ActionResult nurseValidation = validateDoctorNurseAssignment(doctor, asLongList(body.get("nurseIds")));
+        if (nurseValidation != null) return nurseValidation;
+        int changed = doctorMapper.updateById(doctor);
+        if (changed <= 0) return ActionResult.fail("医生不存在或未变更");
+        syncDoctorNurses(id, asLongList(body.get("nurseIds")));
+        return ActionResult.ok("医生已更新");
     }
 
     @PutMapping("/doctors/{id}/password")
@@ -282,6 +314,7 @@ public class AdminController {
         ActionResult denied = requireAdmin(session);
         if (denied != null) return denied;
         if (doctorHasBusinessData(id)) return ActionResult.fail("该医生已有预约、病历或处方订单，不能删除");
+        doctorNurseRelationMapper.deleteByDoctorId(id);
         doctorAccountMapper.delete(new QueryWrapper<DoctorAccount>().eq("doctor_id", id));
         try {
             int changed = doctorMapper.deleteById(id);
@@ -294,6 +327,97 @@ public class AdminController {
             TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
             return ActionResult.fail("删除医生失败");
         }
+    }
+
+    @GetMapping("/nurses")
+    public ActionResult getNurses(@RequestParam(required = false) String q,
+                                  @RequestParam(required = false) Long departmentId,
+                                  @RequestParam(required = false) String gender,
+                                  @RequestParam(required = false) String loginStatus,
+                                  HttpSession session) {
+        ActionResult denied = requireAdmin(session);
+        if (denied != null) return denied;
+        QueryWrapper<Nurse> wrapper = new QueryWrapper<>();
+        String keyword = asString(q);
+        if (!isBlank(keyword)) {
+            wrapper.and(item -> item.like("name", keyword)
+                    .or().like("contact", keyword)
+                    .or().like("id_card", keyword));
+        }
+        if (departmentId != null) wrapper.eq("department_id", departmentId);
+        if (!isBlank(gender)) wrapper.eq("gender", gender);
+        List<Nurse> nurses = nurseMapper.selectList(wrapper);
+        attachNurseInfo(nurses);
+        String status = asString(loginStatus);
+        if (!isBlank(status)) {
+            nurses = nurses.stream()
+                    .filter(nurse -> status.equals(nurse.getLoginStatus()))
+                    .toList();
+        }
+        return ActionResult.ok("ok", Map.of("nurses", nurses));
+    }
+
+    @PostMapping("/nurses")
+    @Transactional
+    public ActionResult createNurse(@RequestBody Map<String, Object> body, HttpSession session) {
+        ActionResult denied = requireAdmin(session);
+        if (denied != null) return denied;
+        Nurse nurse = buildNurse(body);
+        if (isBlank(nurse.getName())) return ActionResult.fail("护士姓名不能为空");
+        ActionResult validation = validateNurse(nurse, null);
+        if (validation != null) return validation;
+        nurseMapper.insert(nurse);
+
+        NurseAccount account = new NurseAccount();
+        account.setNurseId(nurse.getNurseId());
+        account.setUsername(nurseUsername(body, nurse.getNurseId()));
+        account.setPassword(accountPassword(body));
+        account.setLoginStatus("未登录");
+        if (!isNurseUsername(account.getUsername())) {
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            return ActionResult.fail("护士账号必须为nur开头的9位账号，例如nur000001");
+        }
+        if (nurseAccountMapper.selectCount(new QueryWrapper<NurseAccount>().eq("username", account.getUsername())) > 0) {
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            return ActionResult.fail("护士登录账号已存在");
+        }
+        nurseAccountMapper.insert(account);
+        return ActionResult.ok("护士已新增", Map.of("nurse", nurse, "account", account));
+    }
+
+    @PutMapping("/nurses/{id}")
+    public ActionResult updateNurse(@PathVariable Long id, @RequestBody Map<String, Object> body,
+                                    HttpSession session) {
+        ActionResult denied = requireAdmin(session);
+        if (denied != null) return denied;
+        Nurse nurse = buildNurse(body);
+        nurse.setNurseId(id);
+        ActionResult validation = validateNurse(nurse, id);
+        if (validation != null) return validation;
+        return mutationResult(nurseMapper.updateById(nurse), "护士已更新", "护士不存在或未变更");
+    }
+
+    @PutMapping("/nurses/{id}/password")
+    public ActionResult resetNursePassword(@PathVariable Long id, @RequestBody Map<String, Object> body,
+                                           HttpSession session) {
+        ActionResult denied = requireAdmin(session);
+        if (denied != null) return denied;
+        String password = accountPassword(body);
+        int changed = nurseAccountMapper.update(null, new UpdateWrapper<NurseAccount>()
+                .eq("nurse_id", id)
+                .set("password", password)
+                .set("login_status", "未登录"));
+        return changed > 0 ? ActionResult.ok("护士账号密码已重置") : ActionResult.fail("护士账号不存在");
+    }
+
+    @DeleteMapping("/nurses/{id}")
+    @Transactional
+    public ActionResult deleteNurse(@PathVariable Long id, HttpSession session) {
+        ActionResult denied = requireAdmin(session);
+        if (denied != null) return denied;
+        if (nurseHasBusinessData(id)) return ActionResult.fail("该护士已有医生分配、签到、取药或护理记录，不能删除");
+        nurseAccountMapper.delete(new QueryWrapper<NurseAccount>().eq("nurse_id", id));
+        return deleteResult(() -> nurseMapper.deleteById(id), "护士已删除");
     }
 
     @GetMapping("/patients")
@@ -562,6 +686,17 @@ public class AdminController {
         return doctor;
     }
 
+    private Nurse buildNurse(Map<String, Object> body) {
+        Nurse nurse = new Nurse();
+        nurse.setDepartmentId(asLong(body.get("departmentId")));
+        nurse.setName(asString(body.get("name")));
+        nurse.setAge(asInteger(body.get("age")));
+        nurse.setGender(asString(body.get("gender")));
+        nurse.setContact(asString(body.get("contact")));
+        nurse.setIdCard(asString(body.get("idCard")));
+        return nurse;
+    }
+
     private Patient buildPatient(Map<String, Object> body) {
         Patient patient = new Patient();
         patient.setName(asString(body.get("name")));
@@ -631,6 +766,27 @@ public class AdminController {
         });
     }
 
+    private void attachDoctorNurses(List<Doctor> doctors) {
+        doctors.forEach(doctor -> {
+            doctor.setNurseIds(doctorNurseRelationMapper.getNurseIdsByDoctorId(doctor.getDoctorId()));
+            doctor.setNurseNames(doctorNurseRelationMapper.getNurseNamesByDoctorId(doctor.getDoctorId()));
+        });
+    }
+
+    private void attachNurseInfo(List<Nurse> nurses) {
+        Map<Long, String> departmentNames = departmentMapper.selectList(null).stream()
+                .collect(Collectors.toMap(Department::getDepartmentId, Department::getName, (left, right) -> left));
+        nurses.forEach(nurse -> {
+            nurse.setDepartmentName(departmentNames.get(nurse.getDepartmentId()));
+            NurseAccount account = nurseAccountMapper.getByNurseId(nurse.getNurseId());
+            if (account != null) {
+                nurse.setAccountId(account.getAccountId());
+                nurse.setUsername(account.getUsername());
+                nurse.setLoginStatus(account.getLoginStatus());
+            }
+        });
+    }
+
     private void attachPatientAccounts(List<Patient> patients) {
         patients.forEach(patient -> {
             PatientAccount account = patientAccountMapper.getByPatientId(patient.getPatientId());
@@ -656,6 +812,38 @@ public class AdminController {
             QueryWrapper<Doctor> wrapper = new QueryWrapper<Doctor>().eq("id_card", doctor.getIdCard());
             if (currentDoctorId != null) wrapper.ne("doctor_id", currentDoctorId);
             if (doctorMapper.selectCount(wrapper) > 0) return ActionResult.fail("医生身份证号已存在");
+        }
+        return null;
+    }
+
+    private ActionResult validateNurse(Nurse nurse, Long currentNurseId) {
+        if (isBlank(nurse.getName())) {
+            return ActionResult.fail("护士姓名不能为空");
+        }
+        if (isBlank(nurse.getIdCard())) {
+            return ActionResult.fail("护士身份证号不能为空");
+        }
+        if (nurse.getDepartmentId() == null || departmentMapper.selectById(nurse.getDepartmentId()) == null) {
+            return ActionResult.fail("请选择有效科室");
+        }
+        if (nurse.getAge() != null && (nurse.getAge() <= 0 || nurse.getAge() > 120)) {
+            return ActionResult.fail("护士年龄必须在1到120之间");
+        }
+        if (!isBlank(nurse.getIdCard())) {
+            QueryWrapper<Nurse> wrapper = new QueryWrapper<Nurse>().eq("id_card", nurse.getIdCard());
+            if (currentNurseId != null) wrapper.ne("nurse_id", currentNurseId);
+            if (nurseMapper.selectCount(wrapper) > 0) return ActionResult.fail("护士身份证号已存在");
+        }
+        return null;
+    }
+
+    private ActionResult validateDoctorNurseAssignment(Doctor doctor, List<Long> nurseIds) {
+        for (Long nurseId : nurseIds) {
+            Nurse nurse = nurseMapper.selectById(nurseId);
+            if (nurse == null) return ActionResult.fail("所选护士不存在: " + nurseId);
+            if (!nurse.getDepartmentId().equals(doctor.getDepartmentId())) {
+                return ActionResult.fail("护士必须与医生属于同一科室: " + nurse.getName());
+            }
         }
         return null;
     }
@@ -715,6 +903,14 @@ public class AdminController {
                 || admissionRecordMapper.selectCount(new QueryWrapper<AdmissionRecord>().eq("patient_id", patientId)) > 0;
     }
 
+    private boolean nurseHasBusinessData(Long nurseId) {
+        return doctorNurseRelationMapper.selectCount(new QueryWrapper<DoctorNurseRelation>().eq("nurse_id", nurseId)) > 0
+                || medicationOrderMapper.selectCount(new QueryWrapper<MedicationOrder>().eq("pickup_nurse_id", nurseId)) > 0
+                || checkInRecordMapper.selectCount(new QueryWrapper<CheckInRecord>().eq("nurse_id", nurseId)) > 0
+                || admissionNurseRelationMapper.selectCount(new QueryWrapper<AdmissionNurseRelation>().eq("nurse_id", nurseId)) > 0
+                || nursingRecordMapper.selectCount(new QueryWrapper<NursingRecord>().eq("nurse_id", nurseId)) > 0;
+    }
+
     private ActionResult mutationResult(int changed, String successMessage, String failMessage) {
         return changed > 0 ? ActionResult.ok(successMessage) : ActionResult.fail(failMessage);
     }
@@ -738,6 +934,11 @@ public class AdminController {
         return isBlank(username) ? formatPatientUsername(id) : username;
     }
 
+    private String nurseUsername(Map<String, Object> body, Long id) {
+        String username = asString(body.get("username"));
+        return isBlank(username) ? formatNurseUsername(id) : username;
+    }
+
     private String formatDoctorUsername(Long doctorId) {
         return "dc" + String.format("%06d", doctorId);
     }
@@ -746,12 +947,30 @@ public class AdminController {
         return "p" + String.format("%06d", patientId);
     }
 
+    private String formatNurseUsername(Long nurseId) {
+        return "nur" + String.format("%06d", nurseId);
+    }
+
     private boolean isDoctorUsername(String username) {
         return username != null && username.matches("^dc\\d{6}$");
     }
 
     private boolean isPatientUsername(String username) {
         return username != null && username.matches("^p\\d{6}$");
+    }
+
+    private boolean isNurseUsername(String username) {
+        return username != null && username.matches("^nur\\d{6}$");
+    }
+
+    private void syncDoctorNurses(Long doctorId, List<Long> nurseIds) {
+        doctorNurseRelationMapper.deleteByDoctorId(doctorId);
+        for (Long nurseId : nurseIds) {
+            DoctorNurseRelation relation = new DoctorNurseRelation();
+            relation.setDoctorId(doctorId);
+            relation.setNurseId(nurseId);
+            doctorNurseRelationMapper.insert(relation);
+        }
     }
 
     private String accountPassword(Map<String, Object> body) {
@@ -769,6 +988,25 @@ public class AdminController {
         if (value == null || value.toString().trim().isEmpty()) return null;
         if (value instanceof Number number) return number.longValue();
         return Long.valueOf(value.toString().trim());
+    }
+
+    private List<Long> asLongList(Object value) {
+        if (value == null) return List.of();
+        if (value instanceof List<?> list) {
+            return list.stream()
+                    .map(this::asLong)
+                    .filter(item -> item != null)
+                    .distinct()
+                    .toList();
+        }
+        String text = value.toString().trim();
+        if (text.isEmpty()) return List.of();
+        return java.util.Arrays.stream(text.split(","))
+                .map(String::trim)
+                .filter(item -> !item.isEmpty())
+                .map(Long::valueOf)
+                .distinct()
+                .toList();
     }
 
     private Integer asInteger(Object value) {

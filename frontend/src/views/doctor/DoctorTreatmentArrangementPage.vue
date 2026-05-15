@@ -43,8 +43,30 @@
                     >
                       出院
                     </button>
-                    <button type="button" class="button compact-action" @click="openPrescriptionDialog(appt)">写处方</button>
-                    <button type="button" class="button compact-action wide-action" @click="openOrderDialog(appt)">创建药品订单</button>
+                    <button
+                      type="button"
+                      class="button compact-action"
+                      :disabled="appt.status !== '就诊中'"
+                      @click="handleComplete(appt)"
+                    >
+                      完成就诊
+                    </button>
+                    <button
+                      type="button"
+                      class="button compact-action"
+                      :disabled="appt.status !== '就诊中'"
+                      @click="openPrescriptionDialog(appt)"
+                    >
+                      写处方
+                    </button>
+                    <button
+                      type="button"
+                      class="button compact-action wide-action"
+                      :disabled="!['就诊中', '已完成', '住院中'].includes(appt.status)"
+                      @click="openOrderDialog(appt)"
+                    >
+                      创建药品订单
+                    </button>
                   </div>
                 </th>
               </tr>
@@ -234,6 +256,16 @@ const handleDischarge = async (appt) => {
     await loadAppointments()
   } else {
     showNotice('error', res?.message || '出院办理失败')
+  }
+}
+
+const handleComplete = async (appt) => {
+  const res = await doctorApi.completeConsultation(appt.appointmentId)
+  if (res?.success) {
+    showNotice('success', res.message || '就诊已完成')
+    await loadAppointments()
+  } else {
+    showNotice('error', res?.message || '完成就诊失败')
   }
 }
 

@@ -57,6 +57,9 @@ public class AdmissionRecord {
     @TableField(exist = false)
     private String doctorName;
 
+    @TableField(exist = false)
+    private String nurseNames;
+
     public void completeDischarge(Long admissionId, LocalDateTime dischargeDate) {
         this.admissionId = admissionId;
         this.dischargeDate = dischargeDate;

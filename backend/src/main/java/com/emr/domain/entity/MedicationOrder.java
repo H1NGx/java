@@ -59,6 +59,12 @@ public class MedicationOrder {
     @TableField("pickup_status")
     private String pickupStatus;
 
+    @TableField("pickup_nurse_id")
+    private Long pickupNurseId;
+
+    @TableField("pickup_time")
+    private LocalDateTime pickupTime;
+
     @TableField(exist = false)
     private String patientName;
 
@@ -73,6 +79,9 @@ public class MedicationOrder {
 
     @TableField(exist = false)
     private String pharmacyLocation;
+
+    @TableField(exist = false)
+    private String pickupNurseName;
 
     public BigDecimal calculateTotalPrice() {
         return totalPrice != null ? BigDecimal.valueOf(totalPrice) : BigDecimal.ZERO;

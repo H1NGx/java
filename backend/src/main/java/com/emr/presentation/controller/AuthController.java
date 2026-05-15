@@ -8,10 +8,12 @@ import com.emr.application.service.RegisterController;
 import com.emr.domain.entity.AdminAccount;
 import com.emr.domain.entity.Department;
 import com.emr.domain.entity.Doctor;
+import com.emr.domain.entity.Nurse;
 import com.emr.domain.entity.Patient;
 import com.emr.infrastructure.mapper.AdminAccountMapper;
 import com.emr.infrastructure.mapper.DepartmentMapper;
 import com.emr.infrastructure.mapper.DoctorMapper;
+import com.emr.infrastructure.mapper.NurseMapper;
 import com.emr.infrastructure.mapper.PatientMapper;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
@@ -38,6 +40,7 @@ public class AuthController {
     private final RegisterController registerController;
     private final DepartmentMapper departmentMapper;
     private final DoctorMapper doctorMapper;
+    private final NurseMapper nurseMapper;
     private final PatientMapper patientMapper;
     private final AdminAccountMapper adminAccountMapper;
 
@@ -115,6 +118,9 @@ public class AuthController {
         if ("doctor".equals(role)) {
             Doctor doctor = doctorMapper.getByDoctorId(userId);
             return ActionResult.ok("ok", Map.of("user", doctor, "role", "doctor"));
+        } else if ("nurse".equals(role)) {
+            Nurse nurse = nurseMapper.getByNurseId(userId);
+            return ActionResult.ok("ok", Map.of("user", nurse, "role", "nurse"));
         } else if ("patient".equals(role)) {
             Patient patient = patientMapper.getByPatientId(userId);
             return ActionResult.ok("ok", Map.of("user", patient, "role", "patient"));
@@ -133,6 +139,10 @@ public class AuthController {
             session.setAttribute("userId", doctor.getDoctorId());
             session.setAttribute("role", "doctor");
             session.setAttribute("doctorUserId", doctor.getDoctorId());
+        } else if ("nurse".equals(role) && user instanceof Nurse nurse) {
+            session.setAttribute("userId", nurse.getNurseId());
+            session.setAttribute("role", "nurse");
+            session.setAttribute("nurseUserId", nurse.getNurseId());
         } else if ("patient".equals(role) && user instanceof Patient patient) {
             session.setAttribute("userId", patient.getPatientId());
             session.setAttribute("role", "patient");

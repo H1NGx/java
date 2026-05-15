@@ -57,7 +57,7 @@
           </template>
         </el-input>
         <el-select
-          v-if="activeResource === 'doctors'"
+          v-if="['doctors', 'nurses'].includes(activeResource)"
           v-model="filters.departmentId"
           class="admin-filter-control"
           placeholder="科室"
@@ -89,7 +89,7 @@
           />
         </el-select>
         <el-select
-          v-if="['doctors', 'patients'].includes(activeResource)"
+          v-if="['doctors', 'nurses', 'patients'].includes(activeResource)"
           v-model="filters.gender"
           class="admin-filter-control"
           placeholder="性别"
@@ -176,7 +176,7 @@
             <div v-else class="admin-row-actions">
               <el-button size="small" @click="openEdit(row)">编辑</el-button>
               <el-button
-                v-if="['doctors', 'patients'].includes(activeResource)"
+                v-if="['doctors', 'patients', 'nurses'].includes(activeResource)"
                 size="small"
                 type="warning"
                 @click="resetPassword(row)"
@@ -219,6 +219,22 @@
             v-if="field.type === 'select'"
             v-model="form[field.prop]"
             :placeholder="`请选择${field.label}`"
+            clearable
+            filterable
+          >
+            <el-option
+              v-for="option in getFieldOptions(field)"
+              :key="option.value"
+              :label="option.label"
+              :value="option.value"
+            />
+          </el-select>
+          <el-select
+            v-else-if="field.type === 'multiselect'"
+            v-model="form[field.prop]"
+            :placeholder="`请选择${field.label}`"
+            multiple
+            collapse-tags
             clearable
             filterable
           >
@@ -309,6 +325,34 @@ const resourceConfigs = [
     idKey: 'doctorId',
     columns: [
       { prop: 'doctorId', label: '编号', width: 90 },
+      { prop: 'name', label: '姓名' },
+      { prop: 'departmentName', label: '科室' },
+      { prop: 'age', label: '年龄', width: 90 },
+      { prop: 'gender', label: '性别', width: 90 },
+      { prop: 'contact', label: '联系方式' },
+      { prop: 'idCard', label: '身份证号', width: 180 },
+      { prop: 'nurseNames', label: '关联护士', width: 180 },
+      { prop: 'username', label: '登录账号', width: 120 }
+    ],
+    fields: [
+      { prop: 'name', label: '姓名', required: true },
+      { prop: 'departmentId', label: '所属科室', type: 'select', optionsSource: 'departments', required: true },
+      { prop: 'age', label: '年龄', type: 'number', min: 0 },
+      { prop: 'gender', label: '性别', type: 'select', options: ['男', '女'] },
+      { prop: 'contact', label: '联系方式' },
+      { prop: 'idCard', label: '身份证号', required: true },
+      { prop: 'nurseIds', label: '关联护士', type: 'multiselect', optionsSource: 'nurses' },
+      { prop: 'username', label: '登录账号（留空自动生成）', createOnly: true },
+      { prop: 'password', label: '初始密码', createOnly: true }
+    ]
+  },
+  {
+    resource: 'nurses',
+    title: '护士',
+    payloadKey: 'nurses',
+    idKey: 'nurseId',
+    columns: [
+      { prop: 'nurseId', label: '编号', width: 90 },
       { prop: 'name', label: '姓名' },
       { prop: 'departmentName', label: '科室' },
       { prop: 'age', label: '年龄', width: 90 },
@@ -417,12 +461,14 @@ const rows = reactive({
   departments: [],
   appointments: [],
   doctors: [],
+  nurses: [],
   patients: [],
   drugs: [],
   wards: [],
   pharmacies: []
 })
 const departmentOptions = ref([])
+const nurseOptions = ref([])
 const filters = reactive({
   q: '',
   departmentId: null,
@@ -458,6 +504,7 @@ const dialogTitle = computed(() => `${dialogMode.value === 'create' ? '新增' :
 const summaryCards = computed(() => [
   { key: 'departmentCount', label: '科室数量', value: summary.value.departmentCount ?? 0 },
   { key: 'doctorCount', label: '医生数量', value: summary.value.doctorCount ?? 0 },
+  { key: 'nurseCount', label: '护士数量', value: summary.value.nurseCount ?? 0 },
   { key: 'patientCount', label: '患者数量', value: summary.value.patientCount ?? 0 },
   { key: 'appointmentCount', label: '预约总数', value: summary.value.appointmentCount ?? 0 },
   { key: 'pendingAppointmentCount', label: '待就诊预约', value: summary.value.pendingAppointmentCount ?? 0 },
@@ -502,6 +549,11 @@ const loadDepartmentOptions = async () => {
   if (res.success) departmentOptions.value = res.payload?.departments || []
 }
 
+const loadNurseOptions = async () => {
+  const res = await listAdminResource('nurses')
+  if (res.success) nurseOptions.value = res.payload?.nurses || []
+}
+
 const loadResource = async (resource = activeResource.value) => {
   pagination.currentPage = 1
   loading.value = true
@@ -523,6 +575,7 @@ const loadAll = async () => {
   try {
     await loadSummary()
     await loadDepartmentOptions()
+    await loadNurseOptions()
     await Promise.all(resourceConfigs.map(config => loadResource(config.resource)))
   } finally {
     refreshing.value = false
@@ -534,6 +587,10 @@ const buildQuery = (resource) => {
   const keyword = filters.q?.trim()
   if (keyword) query.q = keyword
   if (resource === 'doctors') {
+    if (filters.departmentId) query.departmentId = filters.departmentId
+    if (filters.gender) query.gender = filters.gender
+  }
+  if (resource === 'nurses') {
     if (filters.departmentId) query.departmentId = filters.departmentId
     if (filters.gender) query.gender = filters.gender
   }
@@ -572,7 +629,10 @@ const clearFilters = () => {
 
 const handleResourceChange = async (resource) => {
   clearFilters()
-  if (resource !== 'departments') await loadDepartmentOptions()
+  if (resource !== 'departments') {
+    await loadDepartmentOptions()
+    await loadNurseOptions()
+  }
   await loadResource(resource)
 }
 
@@ -586,7 +646,11 @@ const jumpByWarning = async (item) => {
 const resetForm = () => {
   Object.keys(form).forEach(key => delete form[key])
   activeConfig.value.fields.forEach(field => {
-    form[field.prop] = field.prop === 'password' ? '123456' : undefined
+    if (field.type === 'multiselect') {
+      form[field.prop] = []
+    } else {
+      form[field.prop] = field.prop === 'password' ? '123456' : undefined
+    }
   })
 }
 
@@ -602,13 +666,18 @@ const openEdit = (row) => {
   editingId.value = row[activeConfig.value.idKey]
   resetForm()
   activeConfig.value.fields.forEach(field => {
-    if (!field.createOnly) form[field.prop] = row[field.prop]
+    if (!field.createOnly) form[field.prop] = field.type === 'multiselect' ? (row[field.prop] || []) : row[field.prop]
   })
   dialogVisible.value = true
 }
 
 const submitForm = async () => {
-  const missing = visibleFields.value.find(field => field.required && (form[field.prop] === undefined || form[field.prop] === null || form[field.prop] === ''))
+  const missing = visibleFields.value.find(field => {
+    const value = form[field.prop]
+    if (!field.required) return false
+    if (Array.isArray(value)) return value.length === 0
+    return value === undefined || value === null || value === ''
+  })
   if (missing) {
     ElMessage.error(`请填写${missing.label}`)
     return
@@ -619,6 +688,10 @@ const submitForm = async () => {
   }
   if (dialogMode.value === 'create' && activeResource.value === 'patients' && form.username && !/^p\d{6}$/.test(form.username)) {
     ElMessage.error('患者账号必须为p开头的7位账号，例如p000001')
+    return
+  }
+  if (dialogMode.value === 'create' && activeResource.value === 'nurses' && form.username && !/^nur\d{6}$/.test(form.username)) {
+    ElMessage.error('护士账号必须为nur开头的9位账号，例如nur000001')
     return
   }
 
@@ -728,6 +801,11 @@ const getFieldOptions = (field) => {
   if (field.options) return field.options.map(value => ({ label: value, value }))
   if (field.optionsSource === 'departments') {
     return departmentOptions.value.map(item => ({ label: item.name, value: item.departmentId }))
+  }
+  if (field.optionsSource === 'nurses') {
+    return nurseOptions.value
+      .filter(item => !form.departmentId || item.departmentId === form.departmentId)
+      .map(item => ({ label: `${item.name}（${item.departmentName || '未分配科室'}）`, value: item.nurseId }))
   }
   return []
 }

@@ -33,6 +33,25 @@ public interface AdmissionRecordMapper extends BaseMapper<AdmissionRecord> {
             "ORDER BY ar.admission_date DESC")
     List<AdmissionRecord> getActiveAdmissionsByDoctorId(@Param("doctorId") Long doctorId);
 
+    @Select("SELECT DISTINCT ar.*, p.name AS patient_name, w.type AS ward_type, " +
+            "w.location AS ward_location, d.name AS doctor_name, " +
+            "GROUP_CONCAT(DISTINCT n.name ORDER BY n.nurse_id SEPARATOR '、') AS nurse_names " +
+            "FROM admission_records ar " +
+            "LEFT JOIN patients p ON ar.patient_id = p.patient_id " +
+            "LEFT JOIN wards w ON ar.ward_id = w.ward_id " +
+            "LEFT JOIN medical_records mr ON mr.admission_id = ar.admission_id " +
+            "LEFT JOIN appointments a ON ar.appointment_id = a.appointment_id " +
+            "LEFT JOIN doctors d ON COALESCE(mr.doctor_id, a.doctor_id) = d.doctor_id " +
+            "LEFT JOIN admission_nurse_relations anr ON anr.admission_id = ar.admission_id AND anr.status = '在护' " +
+            "LEFT JOIN nurses n ON n.nurse_id = anr.nurse_id " +
+            "LEFT JOIN doctor_nurse_relations dnr ON dnr.doctor_id = COALESCE(mr.doctor_id, a.doctor_id) " +
+            "WHERE (anr.nurse_id = #{nurseId} OR dnr.nurse_id = #{nurseId}) " +
+            "AND ar.discharge_date IS NULL " +
+            "AND ar.status IN ('住院中', 'ADMITTED') " +
+            "GROUP BY ar.admission_id " +
+            "ORDER BY ar.admission_date DESC")
+    List<AdmissionRecord> getActiveAdmissionsByNurseId(@Param("nurseId") Long nurseId);
+
     @Select("SELECT ar.*, p.name AS patient_name, w.type AS ward_type, " +
             "w.location AS ward_location " +
             "FROM admission_records ar " +

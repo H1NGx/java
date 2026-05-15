@@ -66,6 +66,21 @@ public class Appointment {
     @TableField(exist = false)
     private String patientContact;
 
+    @TableField(exist = false)
+    private Long checkInId;
+
+    @TableField(exist = false)
+    private Integer sequenceNo;
+
+    @TableField(exist = false)
+    private LocalDateTime checkInTime;
+
+    @TableField(exist = false)
+    private String checkInStatus;
+
+    @TableField(exist = false)
+    private String nurseName;
+
     public void updateStatus(Long appointmentId, String status) {
         this.appointmentId = appointmentId;
         this.status = status;

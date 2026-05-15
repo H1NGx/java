@@ -10,15 +10,21 @@ SET SESSION sql_mode = '';
 SET FOREIGN_KEY_CHECKS = 0;
 
 DROP TABLE IF EXISTS order_detail;
+DROP TABLE IF EXISTS nursing_records;
+DROP TABLE IF EXISTS admission_nurse_relations;
 DROP TABLE IF EXISTS medical_records;
 DROP TABLE IF EXISTS medication_orders;
+DROP TABLE IF EXISTS check_in_records;
 DROP TABLE IF EXISTS appointments_cancelled;
 DROP TABLE IF EXISTS appointments;
 DROP TABLE IF EXISTS admission_records;
+DROP TABLE IF EXISTS doctor_nurse_relations;
 DROP TABLE IF EXISTS d_account;
+DROP TABLE IF EXISTS n_account;
 DROP TABLE IF EXISTS p_account;
 DROP TABLE IF EXISTS admin_account;
 DROP TABLE IF EXISTS doctors;
+DROP TABLE IF EXISTS nurses;
 DROP TABLE IF EXISTS patients;
 DROP TABLE IF EXISTS wards;
 DROP TABLE IF EXISTS medications;
@@ -78,6 +84,17 @@ CREATE TABLE doctors (
     CONSTRAINT fk_doctors_department FOREIGN KEY (department_id) REFERENCES department(department_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE nurses (
+    nurse_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    department_id BIGINT NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    age INT,
+    gender VARCHAR(10),
+    contact VARCHAR(100),
+    id_card VARCHAR(18),
+    CONSTRAINT fk_nurses_department FOREIGN KEY (department_id) REFERENCES department(department_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE admission_records (
     admission_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     patient_id BIGINT NOT NULL,
@@ -123,6 +140,15 @@ CREATE TABLE d_account (
     CONSTRAINT fk_d_account_doctor FOREIGN KEY (doctor_id) REFERENCES doctors(doctor_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE n_account (
+    account_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    nurse_id BIGINT NOT NULL UNIQUE,
+    username VARCHAR(50) NOT NULL UNIQUE,
+    password VARCHAR(100) NOT NULL,
+    login_status VARCHAR(20) DEFAULT '未登录',
+    CONSTRAINT fk_n_account_nurse FOREIGN KEY (nurse_id) REFERENCES nurses(nurse_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE p_account (
     account_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     patient_id BIGINT NOT NULL UNIQUE,
@@ -130,6 +156,15 @@ CREATE TABLE p_account (
     password VARCHAR(100) NOT NULL,
     login_status VARCHAR(20) DEFAULT '未登录',
     CONSTRAINT fk_p_account_patient FOREIGN KEY (patient_id) REFERENCES patients(patient_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE doctor_nurse_relations (
+    relation_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    doctor_id BIGINT NOT NULL,
+    nurse_id BIGINT NOT NULL,
+    UNIQUE KEY uk_doctor_nurse (doctor_id, nurse_id),
+    CONSTRAINT fk_dnr_doctor FOREIGN KEY (doctor_id) REFERENCES doctors(doctor_id),
+    CONSTRAINT fk_dnr_nurse FOREIGN KEY (nurse_id) REFERENCES nurses(nurse_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE admin_account (
@@ -153,11 +188,14 @@ CREATE TABLE medication_orders (
     total_price DECIMAL(10,2) DEFAULT 0.00,
     status VARCHAR(20) DEFAULT '待取药',
     pickup_status VARCHAR(20) DEFAULT '未取药',
+    pickup_nurse_id BIGINT,
+    pickup_time DATETIME,
     CONSTRAINT fk_order_patient FOREIGN KEY (patient_id) REFERENCES patients(patient_id),
     CONSTRAINT fk_order_doctor FOREIGN KEY (doctor_id) REFERENCES doctors(doctor_id),
     CONSTRAINT fk_order_department FOREIGN KEY (department_id) REFERENCES department(department_id),
     CONSTRAINT fk_order_pharmacy FOREIGN KEY (pharmacy_id) REFERENCES pharmacies(pharmacy_id),
-    CONSTRAINT fk_order_appointment FOREIGN KEY (appointment_id) REFERENCES appointments(appointment_id)
+    CONSTRAINT fk_order_appointment FOREIGN KEY (appointment_id) REFERENCES appointments(appointment_id),
+    CONSTRAINT fk_order_pickup_nurse FOREIGN KEY (pickup_nurse_id) REFERENCES nurses(nurse_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE medical_records (
@@ -186,6 +224,47 @@ CREATE TABLE order_detail (
     subtotal DECIMAL(10,2) DEFAULT 0.00,
     CONSTRAINT fk_detail_order FOREIGN KEY (order_id) REFERENCES medication_orders(order_id),
     CONSTRAINT fk_detail_medication FOREIGN KEY (medication_id) REFERENCES medications(medication_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE check_in_records (
+    check_in_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    appointment_id BIGINT NOT NULL UNIQUE,
+    patient_id BIGINT NOT NULL,
+    doctor_id BIGINT NOT NULL,
+    nurse_id BIGINT NOT NULL,
+    check_in_date DATE NOT NULL,
+    sequence_no INT NOT NULL,
+    check_in_time DATETIME NOT NULL,
+    status VARCHAR(20) DEFAULT '已签到',
+    UNIQUE KEY uk_check_in_sequence (doctor_id, check_in_date, sequence_no),
+    CONSTRAINT fk_check_in_appointment FOREIGN KEY (appointment_id) REFERENCES appointments(appointment_id),
+    CONSTRAINT fk_check_in_patient FOREIGN KEY (patient_id) REFERENCES patients(patient_id),
+    CONSTRAINT fk_check_in_doctor FOREIGN KEY (doctor_id) REFERENCES doctors(doctor_id),
+    CONSTRAINT fk_check_in_nurse FOREIGN KEY (nurse_id) REFERENCES nurses(nurse_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE admission_nurse_relations (
+    relation_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    admission_id BIGINT NOT NULL,
+    nurse_id BIGINT NOT NULL,
+    assigned_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    status VARCHAR(20) DEFAULT '在护',
+    UNIQUE KEY uk_admission_nurse (admission_id, nurse_id),
+    CONSTRAINT fk_anr_admission FOREIGN KEY (admission_id) REFERENCES admission_records(admission_id),
+    CONSTRAINT fk_anr_nurse FOREIGN KEY (nurse_id) REFERENCES nurses(nurse_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE nursing_records (
+    record_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    admission_id BIGINT NOT NULL,
+    nurse_id BIGINT NOT NULL,
+    patient_id BIGINT NOT NULL,
+    care_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+    vital_signs VARCHAR(200),
+    content VARCHAR(1000) NOT NULL,
+    CONSTRAINT fk_nursing_admission FOREIGN KEY (admission_id) REFERENCES admission_records(admission_id),
+    CONSTRAINT fk_nursing_nurse FOREIGN KEY (nurse_id) REFERENCES nurses(nurse_id),
+    CONSTRAINT fk_nursing_patient FOREIGN KEY (patient_id) REFERENCES patients(patient_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO department (department_id, name, location, contact) VALUES
@@ -482,6 +561,28 @@ INSERT INTO admission_records (admission_id, patient_id, ward_id, appointment_id
 (79, 12, 18, NULL, '2026-12-17 00:00:00', '2026-12-24 00:00:00', NULL, '已出院'),
 (80, 13, 20, NULL, '2026-12-18 00:00:00', '2026-12-25 00:00:00', NULL, '已出院');
 
+INSERT INTO nurses (nurse_id, department_id, name, age, gender, contact, id_card) VALUES
+(1, 1, '许敏', 29, '女', '18800010001', '510101199701010001'),
+(2, 2, '陈洁', 31, '女', '18800010002', '510101199501010002'),
+(3, 3, '周宁', 28, '男', '18800010003', '510101199801010003'),
+(4, 4, '林晓', 30, '女', '18800010004', '510101199601010004'),
+(5, 5, '赵晴', 27, '女', '18800010005', '510101199901010005'),
+(6, 6, '刘欣', 32, '女', '18800010006', '510101199401010006'),
+(7, 7, '王悦', 26, '女', '18800010007', '510101200001010007'),
+(8, 8, '孙静', 33, '女', '18800010008', '510101199301010008'),
+(9, 9, '李洋', 29, '男', '18800010009', '510101199701010009'),
+(10, 10, '吴佳', 30, '女', '18800010010', '510101199601010010'),
+(11, 11, '郑蕾', 34, '女', '18800010011', '510101199201010011'),
+(12, 12, '冯琪', 28, '女', '18800010012', '510101199801010012'),
+(13, 13, '马琳', 31, '女', '18800010013', '510101199501010013'),
+(14, 14, '朱航', 29, '男', '18800010014', '510101199701010014'),
+(15, 15, '何雨', 27, '女', '18800010015', '510101199901010015'),
+(16, 16, '高慧', 35, '女', '18800010016', '510101199101010016'),
+(17, 17, '罗晨', 30, '男', '18800010017', '510101199601010017'),
+(18, 18, '梁雪', 28, '女', '18800010018', '510101199801010018'),
+(19, 19, '宋菲', 32, '女', '18800010019', '510101199401010019'),
+(20, 20, '谢安', 33, '男', '18800010020', '510101199301010020');
+
 INSERT INTO appointments (appointment_id, patient_id, doctor_id, department_id, appointment_date, status) VALUES
 (1, 1, 5, 5, '2026-10-18 00:00:00', '待就诊'),
 (2, 1, 1, 1, '2026-10-15 00:00:00', '待就诊'),
@@ -600,6 +701,31 @@ INSERT INTO d_account (account_id, doctor_id, username, password, login_status) 
 (98, 98, 'dc000098', '100078', '未登录'),
 (99, 99, 'dc000099', '100079', '未登录'),
 (100, 100, 'dc000100', '100080', '未登录');
+
+INSERT INTO n_account (account_id, nurse_id, username, password, login_status) VALUES
+(1, 1, 'nur000001', '123456', '未登录'),
+(2, 2, 'nur000002', '123456', '未登录'),
+(3, 3, 'nur000003', '123456', '未登录'),
+(4, 4, 'nur000004', '123456', '未登录'),
+(5, 5, 'nur000005', '123456', '未登录'),
+(6, 6, 'nur000006', '123456', '未登录'),
+(7, 7, 'nur000007', '123456', '未登录'),
+(8, 8, 'nur000008', '123456', '未登录'),
+(9, 9, 'nur000009', '123456', '未登录'),
+(10, 10, 'nur000010', '123456', '未登录'),
+(11, 11, 'nur000011', '123456', '未登录'),
+(12, 12, 'nur000012', '123456', '未登录'),
+(13, 13, 'nur000013', '123456', '未登录'),
+(14, 14, 'nur000014', '123456', '未登录'),
+(15, 15, 'nur000015', '123456', '未登录'),
+(16, 16, 'nur000016', '123456', '未登录'),
+(17, 17, 'nur000017', '123456', '未登录'),
+(18, 18, 'nur000018', '123456', '未登录'),
+(19, 19, 'nur000019', '123456', '未登录'),
+(20, 20, 'nur000020', '123456', '未登录');
+
+INSERT INTO doctor_nurse_relations (doctor_id, nurse_id)
+SELECT doctor_id, department_id FROM doctors WHERE doctor_id <= 100;
 
 INSERT INTO p_account (account_id, patient_id, username, password, login_status) VALUES
 (1, 1, 'p000001', '123456', '未登录'),
@@ -798,9 +924,15 @@ ALTER TABLE patients AUTO_INCREMENT = 101;
 ALTER TABLE medications AUTO_INCREMENT = 101;
 ALTER TABLE pharmacies AUTO_INCREMENT = 101;
 ALTER TABLE doctors AUTO_INCREMENT = 101;
+ALTER TABLE nurses AUTO_INCREMENT = 101;
 ALTER TABLE admin_account AUTO_INCREMENT = 101;
+ALTER TABLE n_account AUTO_INCREMENT = 101;
+ALTER TABLE doctor_nurse_relations AUTO_INCREMENT = 101;
 ALTER TABLE admission_records AUTO_INCREMENT = 101;
 ALTER TABLE appointments AUTO_INCREMENT = 101;
+ALTER TABLE check_in_records AUTO_INCREMENT = 101;
+ALTER TABLE admission_nurse_relations AUTO_INCREMENT = 101;
+ALTER TABLE nursing_records AUTO_INCREMENT = 101;
 ALTER TABLE medication_orders AUTO_INCREMENT = 101;
 ALTER TABLE medical_records AUTO_INCREMENT = 101;
 ALTER TABLE order_detail AUTO_INCREMENT = 101;

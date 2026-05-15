@@ -62,17 +62,7 @@
             <strong>取药状态:</strong>
             <span id="pickupStatus">{{ pickupStatusText }}</span>
             <span style="margin-left: 16px;"><strong>订单状态:</strong> {{ currentOrder.status || '待取药' }}</span>
-            <button
-              class="button"
-              style="margin-left: 16px;"
-              :disabled="!pickupEnabled || confirmingPickup"
-              @click="confirmPickup"
-            >
-              {{ pickupButtonText }}
-            </button>
-          </div>
-          <div v-if="pickupFeedback" class="detail-item" :style="{ color: pickupFeedbackColor }">
-            {{ pickupFeedback }}
+            <span class="pickup-note">取药确认由护士完成</span>
           </div>
 
           <h3>药品明细</h3>
@@ -116,9 +106,6 @@ const detailLoading = ref(false)
 const dialogVisible = ref(false)
 const currentOrder = ref(null)
 const details = ref([])
-const confirmingPickup = ref(false)
-const pickupFeedback = ref('')
-const pickupFeedbackColor = ref('#2f855a')
 
 const formatDate = (value) => {
   if (!value) return ''
@@ -131,16 +118,6 @@ const formatCurrency = (value) => {
 }
 
 const pickupStatusText = computed(() => currentOrder.value?.pickupStatus || '未取药')
-
-const pickupEnabled = computed(() => {
-  if (!currentOrder.value) return false
-  return currentOrder.value.pickupStatus !== '已取药' && currentOrder.value.status !== '已完成'
-})
-
-const pickupButtonText = computed(() => {
-  if (confirmingPickup.value) return '提交中...'
-  return pickupEnabled.value ? '确认取药' : '已取药'
-})
 
 const loadOrders = async () => {
   loading.value = true
@@ -162,7 +139,6 @@ const showOrderDetail = async (orderId) => {
   detailLoading.value = true
   currentOrder.value = null
   details.value = []
-  pickupFeedback.value = ''
   try {
     const res = await patientApi.getPatientDrugOrderDetail(orderId)
     if (res?.success) {
@@ -173,27 +149,6 @@ const showOrderDetail = async (orderId) => {
     }
   } finally {
     detailLoading.value = false
-  }
-}
-
-const confirmPickup = async () => {
-  if (!currentOrder.value || !pickupEnabled.value) return
-  confirmingPickup.value = true
-  pickupFeedback.value = ''
-  try {
-    const res = await patientApi.confirmPickup(currentOrder.value.orderId)
-    if (res?.success) {
-      currentOrder.value.pickupStatus = res.payload?.pickupStatus || '已取药'
-      currentOrder.value.status = res.payload?.orderStatus || '已完成'
-      pickupFeedbackColor.value = '#2f855a'
-      pickupFeedback.value = '已确认取药'
-      await loadOrders()
-    } else {
-      pickupFeedbackColor.value = '#c53030'
-      pickupFeedback.value = res?.message || '确认取药失败'
-    }
-  } finally {
-    confirmingPickup.value = false
   }
 }
 

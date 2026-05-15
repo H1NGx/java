@@ -121,8 +121,7 @@ public class PatientController {
 
     @PutMapping("/drug-orders/{id}/pickup")
     public ActionResult confirmPickup(@PathVariable Long id, HttpSession session) {
-        Long patientId = getPatientId(session);
-        return orderController.updateStatus(id, "已完成", patientId);
+        return ActionResult.fail("患者不能自行确认取药，请由护士完成取药确认");
     }
 
     @GetMapping("/profile")

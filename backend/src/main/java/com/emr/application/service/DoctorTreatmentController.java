@@ -2,6 +2,7 @@ package com.emr.application.service;
 
 import com.emr.application.dto.ActionResult;
 import com.emr.domain.entity.AdmissionRecord;
+import com.emr.domain.entity.AdmissionNurseRelation;
 import com.emr.domain.entity.Appointment;
 import com.emr.domain.entity.Doctor;
 import com.emr.domain.entity.Drug;
@@ -11,8 +12,10 @@ import com.emr.domain.entity.OrderDetail;
 import com.emr.domain.entity.Patient;
 import com.emr.domain.entity.Ward;
 import com.emr.infrastructure.mapper.AdmissionRecordMapper;
+import com.emr.infrastructure.mapper.AdmissionNurseRelationMapper;
 import com.emr.infrastructure.mapper.AppointmentMapper;
 import com.emr.infrastructure.mapper.DoctorMapper;
+import com.emr.infrastructure.mapper.DoctorNurseRelationMapper;
 import com.emr.infrastructure.mapper.DrugMapper;
 import com.emr.infrastructure.mapper.MedicalRecordMapper;
 import com.emr.infrastructure.mapper.MedicationOrderMapper;
@@ -41,11 +44,13 @@ public class DoctorTreatmentController {
     private final AppointmentMapper appointmentMapper;
     private final MedicalRecordMapper medicalRecordMapper;
     private final AdmissionRecordMapper admissionRecordMapper;
+    private final AdmissionNurseRelationMapper admissionNurseRelationMapper;
     private final MedicationOrderMapper medicationOrderMapper;
     private final OrderDetailMapper orderDetailMapper;
     private final WardMapper wardMapper;
     private final DrugMapper drugMapper;
     private final DoctorMapper doctorMapper;
+    private final DoctorNurseRelationMapper doctorNurseRelationMapper;
     private final PatientMapper patientMapper;
 
     @Transactional
@@ -67,6 +72,9 @@ public class DoctorTreatmentController {
         }
         if ("已取消".equals(appointment.getStatus())) {
             return ActionResult.fail("已取消的预约不能开具诊疗记录");
+        }
+        if (!"就诊中".equals(appointment.getStatus())) {
+            return ActionResult.fail("请先由护士完成签到并开始就诊");
         }
         if (medicalRecordMapper.getRecordByAppointmentId(appointmentId) != null) {
             return ActionResult.fail("该预约已开具诊疗记录");
@@ -91,6 +99,7 @@ public class DoctorTreatmentController {
             admission.setStatus("住院中");
             admissionRecordMapper.insert(admission);
             admissionId = admission.getAdmissionId();
+            assignAdmissionNurses(admissionId, doctorId);
             updateBedStatus(wardId, false);
         }
 
@@ -283,5 +292,18 @@ public class DoctorTreatmentController {
 
     private boolean isBlank(String value) {
         return value == null || value.trim().isEmpty();
+    }
+
+    private void assignAdmissionNurses(Long admissionId, Long doctorId) {
+        if (admissionId == null || doctorId == null) return;
+        List<Long> nurseIds = doctorNurseRelationMapper.getNurseIdsByDoctorId(doctorId);
+        for (Long nurseId : nurseIds) {
+            AdmissionNurseRelation relation = new AdmissionNurseRelation();
+            relation.setAdmissionId(admissionId);
+            relation.setNurseId(nurseId);
+            relation.setAssignedAt(LocalDateTime.now());
+            relation.setStatus("在护");
+            admissionNurseRelationMapper.insert(relation);
+        }
     }
 }
