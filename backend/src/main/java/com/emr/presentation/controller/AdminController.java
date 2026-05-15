@@ -1,6 +1,7 @@
 package com.emr.presentation.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.emr.application.dto.ActionResult;
 import com.emr.domain.entity.AdminAccount;
 import com.emr.domain.entity.AdmissionRecord;
@@ -42,6 +43,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
@@ -99,10 +101,17 @@ public class AdminController {
     }
 
     @GetMapping("/departments")
-    public ActionResult getDepartments(HttpSession session) {
+    public ActionResult getDepartments(@RequestParam(required = false) String q, HttpSession session) {
         ActionResult denied = requireAdmin(session);
         if (denied != null) return denied;
-        return ActionResult.ok("ok", Map.of("departments", departmentMapper.selectList(null)));
+        QueryWrapper<Department> wrapper = new QueryWrapper<>();
+        String keyword = asString(q);
+        if (!isBlank(keyword)) {
+            wrapper.and(item -> item.like("name", keyword)
+                    .or().like("location", keyword)
+                    .or().like("contact", keyword));
+        }
+        return ActionResult.ok("ok", Map.of("departments", departmentMapper.selectList(wrapper)));
     }
 
     @PostMapping("/departments")
@@ -111,6 +120,9 @@ public class AdminController {
         if (denied != null) return denied;
         Department department = buildDepartment(body);
         if (isBlank(department.getName())) return ActionResult.fail("科室名称不能为空");
+        if (departmentMapper.selectCount(new QueryWrapper<Department>().eq("name", department.getName())) > 0) {
+            return ActionResult.fail("科室名称已存在");
+        }
         departmentMapper.insert(department);
         return ActionResult.ok("科室已新增", Map.of("department", department));
     }
@@ -122,6 +134,11 @@ public class AdminController {
         if (denied != null) return denied;
         Department department = buildDepartment(body);
         department.setDepartmentId(id);
+        if (!isBlank(department.getName())
+                && departmentMapper.selectCount(new QueryWrapper<Department>()
+                .eq("name", department.getName()).ne("department_id", id)) > 0) {
+            return ActionResult.fail("科室名称已存在");
+        }
         return mutationResult(departmentMapper.updateById(department), "科室已更新", "科室不存在或未变更");
     }
 
@@ -136,11 +153,31 @@ public class AdminController {
     }
 
     @GetMapping("/doctors")
-    public ActionResult getDoctors(HttpSession session) {
+    public ActionResult getDoctors(@RequestParam(required = false) String q,
+                                   @RequestParam(required = false) Long departmentId,
+                                   @RequestParam(required = false) String gender,
+                                   @RequestParam(required = false) String loginStatus,
+                                   HttpSession session) {
         ActionResult denied = requireAdmin(session);
         if (denied != null) return denied;
-        List<Doctor> doctors = doctorMapper.selectList(null);
+        QueryWrapper<Doctor> wrapper = new QueryWrapper<>();
+        String keyword = asString(q);
+        if (!isBlank(keyword)) {
+            wrapper.and(item -> item.like("name", keyword)
+                    .or().like("contact", keyword)
+                    .or().like("id_card", keyword));
+        }
+        if (departmentId != null) wrapper.eq("department_id", departmentId);
+        if (!isBlank(gender)) wrapper.eq("gender", gender);
+        List<Doctor> doctors = doctorMapper.selectList(wrapper);
         attachDepartmentNames(doctors);
+        attachDoctorAccounts(doctors);
+        String status = asString(loginStatus);
+        if (!isBlank(status)) {
+            doctors = doctors.stream()
+                    .filter(doctor -> status.equals(doctor.getLoginStatus()))
+                    .toList();
+        }
         return ActionResult.ok("ok", Map.of("doctors", doctors));
     }
 
@@ -151,6 +188,8 @@ public class AdminController {
         if (denied != null) return denied;
         Doctor doctor = buildDoctor(body);
         if (isBlank(doctor.getName())) return ActionResult.fail("医生姓名不能为空");
+        ActionResult validation = validateDoctor(doctor, null);
+        if (validation != null) return validation;
         doctorMapper.insert(doctor);
 
         DoctorAccount account = new DoctorAccount();
@@ -158,6 +197,10 @@ public class AdminController {
         account.setUsername(accountUsername(body, doctor.getDoctorId()));
         account.setPassword(accountPassword(body));
         account.setLoginStatus("未登录");
+        if (doctorAccountMapper.selectCount(new QueryWrapper<DoctorAccount>().eq("username", account.getUsername())) > 0) {
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            return ActionResult.fail("医生登录账号已存在");
+        }
         doctorAccountMapper.insert(account);
         return ActionResult.ok("医生已新增", Map.of("doctor", doctor, "account", account));
     }
@@ -169,7 +212,22 @@ public class AdminController {
         if (denied != null) return denied;
         Doctor doctor = buildDoctor(body);
         doctor.setDoctorId(id);
+        ActionResult validation = validateDoctor(doctor, id);
+        if (validation != null) return validation;
         return mutationResult(doctorMapper.updateById(doctor), "医生已更新", "医生不存在或未变更");
+    }
+
+    @PutMapping("/doctors/{id}/password")
+    public ActionResult resetDoctorPassword(@PathVariable Long id, @RequestBody Map<String, Object> body,
+                                            HttpSession session) {
+        ActionResult denied = requireAdmin(session);
+        if (denied != null) return denied;
+        String password = accountPassword(body);
+        int changed = doctorAccountMapper.update(null, new UpdateWrapper<DoctorAccount>()
+                .eq("doctor_id", id)
+                .set("password", password)
+                .set("login_status", "未登录"));
+        return changed > 0 ? ActionResult.ok("医生账号密码已重置") : ActionResult.fail("医生账号不存在");
     }
 
     @DeleteMapping("/doctors/{id}")
@@ -193,10 +251,29 @@ public class AdminController {
     }
 
     @GetMapping("/patients")
-    public ActionResult getPatients(HttpSession session) {
+    public ActionResult getPatients(@RequestParam(required = false) String q,
+                                    @RequestParam(required = false) String gender,
+                                    @RequestParam(required = false) String loginStatus,
+                                    HttpSession session) {
         ActionResult denied = requireAdmin(session);
         if (denied != null) return denied;
-        return ActionResult.ok("ok", Map.of("patients", patientMapper.selectList(null)));
+        QueryWrapper<Patient> wrapper = new QueryWrapper<>();
+        String keyword = asString(q);
+        if (!isBlank(keyword)) {
+            wrapper.and(item -> item.like("name", keyword)
+                    .or().like("contact", keyword)
+                    .or().like("id_card", keyword));
+        }
+        if (!isBlank(gender)) wrapper.eq("gender", gender);
+        List<Patient> patients = patientMapper.selectList(wrapper);
+        attachPatientAccounts(patients);
+        String status = asString(loginStatus);
+        if (!isBlank(status)) {
+            patients = patients.stream()
+                    .filter(patient -> status.equals(patient.getLoginStatus()))
+                    .toList();
+        }
+        return ActionResult.ok("ok", Map.of("patients", patients));
     }
 
     @PostMapping("/patients")
@@ -206,6 +283,8 @@ public class AdminController {
         if (denied != null) return denied;
         Patient patient = buildPatient(body);
         if (isBlank(patient.getName())) return ActionResult.fail("患者姓名不能为空");
+        ActionResult validation = validatePatient(patient, null);
+        if (validation != null) return validation;
         patientMapper.insert(patient);
 
         PatientAccount account = new PatientAccount();
@@ -213,6 +292,10 @@ public class AdminController {
         account.setUsername(accountUsername(body, patient.getPatientId()));
         account.setPassword(accountPassword(body));
         account.setLoginStatus("未登录");
+        if (patientAccountMapper.selectCount(new QueryWrapper<PatientAccount>().eq("username", account.getUsername())) > 0) {
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            return ActionResult.fail("患者登录账号已存在");
+        }
         patientAccountMapper.insert(account);
         return ActionResult.ok("患者已新增", Map.of("patient", patient, "account", account));
     }
@@ -224,7 +307,22 @@ public class AdminController {
         if (denied != null) return denied;
         Patient patient = buildPatient(body);
         patient.setPatientId(id);
+        ActionResult validation = validatePatient(patient, id);
+        if (validation != null) return validation;
         return mutationResult(patientMapper.updateById(patient), "患者已更新", "患者不存在或未变更");
+    }
+
+    @PutMapping("/patients/{id}/password")
+    public ActionResult resetPatientPassword(@PathVariable Long id, @RequestBody Map<String, Object> body,
+                                             HttpSession session) {
+        ActionResult denied = requireAdmin(session);
+        if (denied != null) return denied;
+        String password = accountPassword(body);
+        int changed = patientAccountMapper.update(null, new UpdateWrapper<PatientAccount>()
+                .eq("patient_id", id)
+                .set("password", password)
+                .set("login_status", "未登录"));
+        return changed > 0 ? ActionResult.ok("患者账号密码已重置") : ActionResult.fail("患者账号不存在");
     }
 
     @DeleteMapping("/patients/{id}")
@@ -248,10 +346,19 @@ public class AdminController {
     }
 
     @GetMapping("/drugs")
-    public ActionResult getDrugs(HttpSession session) {
+    public ActionResult getDrugs(@RequestParam(required = false) String q,
+                                 @RequestParam(required = false) Boolean lowStock,
+                                 HttpSession session) {
         ActionResult denied = requireAdmin(session);
         if (denied != null) return denied;
-        return ActionResult.ok("ok", Map.of("drugs", drugMapper.selectList(null)));
+        QueryWrapper<Drug> wrapper = new QueryWrapper<>();
+        String keyword = asString(q);
+        if (!isBlank(keyword)) {
+            wrapper.and(item -> item.like("name", keyword)
+                    .or().like("specification", keyword));
+        }
+        if (Boolean.TRUE.equals(lowStock)) wrapper.le("stock", 80);
+        return ActionResult.ok("ok", Map.of("drugs", drugMapper.selectList(wrapper)));
     }
 
     @PostMapping("/drugs")
@@ -260,6 +367,8 @@ public class AdminController {
         if (denied != null) return denied;
         Drug drug = buildDrug(body);
         if (isBlank(drug.getName())) return ActionResult.fail("药品名称不能为空");
+        ActionResult validation = validateDrug(drug);
+        if (validation != null) return validation;
         drugMapper.insert(drug);
         return ActionResult.ok("药品已新增", Map.of("drug", drug));
     }
@@ -271,6 +380,8 @@ public class AdminController {
         if (denied != null) return denied;
         Drug drug = buildDrug(body);
         drug.setMedicationId(id);
+        ActionResult validation = validateDrug(drug);
+        if (validation != null) return validation;
         return mutationResult(drugMapper.updateById(drug), "药品已更新", "药品不存在或未变更");
     }
 
@@ -285,10 +396,19 @@ public class AdminController {
     }
 
     @GetMapping("/wards")
-    public ActionResult getWards(HttpSession session) {
+    public ActionResult getWards(@RequestParam(required = false) String q,
+                                 @RequestParam(required = false) Boolean availableOnly,
+                                 HttpSession session) {
         ActionResult denied = requireAdmin(session);
         if (denied != null) return denied;
-        return ActionResult.ok("ok", Map.of("wards", wardMapper.selectList(null)));
+        QueryWrapper<Ward> wrapper = new QueryWrapper<>();
+        String keyword = asString(q);
+        if (!isBlank(keyword)) {
+            wrapper.and(item -> item.like("type", keyword)
+                    .or().like("location", keyword));
+        }
+        if (Boolean.TRUE.equals(availableOnly)) wrapper.gt("available_beds", 0);
+        return ActionResult.ok("ok", Map.of("wards", wardMapper.selectList(wrapper)));
     }
 
     @PostMapping("/wards")
@@ -297,6 +417,8 @@ public class AdminController {
         if (denied != null) return denied;
         Ward ward = buildWard(body);
         if (isBlank(ward.getType())) return ActionResult.fail("病房类型不能为空");
+        ActionResult validation = validateWard(ward);
+        if (validation != null) return validation;
         wardMapper.insert(ward);
         return ActionResult.ok("病房已新增", Map.of("ward", ward));
     }
@@ -308,6 +430,8 @@ public class AdminController {
         if (denied != null) return denied;
         Ward ward = buildWard(body);
         ward.setWardId(id);
+        ActionResult validation = validateWard(ward);
+        if (validation != null) return validation;
         return mutationResult(wardMapper.updateById(ward), "病房已更新", "病房不存在或未变更");
     }
 
@@ -322,10 +446,17 @@ public class AdminController {
     }
 
     @GetMapping("/pharmacies")
-    public ActionResult getPharmacies(HttpSession session) {
+    public ActionResult getPharmacies(@RequestParam(required = false) String q, HttpSession session) {
         ActionResult denied = requireAdmin(session);
         if (denied != null) return denied;
-        return ActionResult.ok("ok", Map.of("pharmacies", pharmacyMapper.selectList(null)));
+        QueryWrapper<Pharmacy> wrapper = new QueryWrapper<>();
+        String keyword = asString(q);
+        if (!isBlank(keyword)) {
+            wrapper.and(item -> item.like("name", keyword)
+                    .or().like("location", keyword)
+                    .or().like("contact", keyword));
+        }
+        return ActionResult.ok("ok", Map.of("pharmacies", pharmacyMapper.selectList(wrapper)));
     }
 
     @PostMapping("/pharmacies")
@@ -422,6 +553,82 @@ public class AdminController {
         Map<Long, String> departmentNames = departmentMapper.selectList(null).stream()
                 .collect(Collectors.toMap(Department::getDepartmentId, Department::getName, (left, right) -> left));
         doctors.forEach(doctor -> doctor.setDepartmentName(departmentNames.get(doctor.getDepartmentId())));
+    }
+
+    private void attachDoctorAccounts(List<Doctor> doctors) {
+        doctors.forEach(doctor -> {
+            DoctorAccount account = doctorAccountMapper.getByDoctorId(doctor.getDoctorId());
+            if (account != null) {
+                doctor.setAccountId(account.getAccountId());
+                doctor.setUsername(account.getUsername());
+                doctor.setLoginStatus(account.getLoginStatus());
+            }
+        });
+    }
+
+    private void attachPatientAccounts(List<Patient> patients) {
+        patients.forEach(patient -> {
+            PatientAccount account = patientAccountMapper.getByPatientId(patient.getPatientId());
+            if (account != null) {
+                patient.setAccountId(account.getAccountId());
+                patient.setUsername(account.getUsername());
+                patient.setLoginStatus(account.getLoginStatus());
+            }
+        });
+    }
+
+    private ActionResult validateDoctor(Doctor doctor, Long currentDoctorId) {
+        if (doctor.getDepartmentId() == null || departmentMapper.selectById(doctor.getDepartmentId()) == null) {
+            return ActionResult.fail("请选择有效科室");
+        }
+        if (doctor.getAge() != null && (doctor.getAge() <= 0 || doctor.getAge() > 120)) {
+            return ActionResult.fail("医生年龄必须在1到120之间");
+        }
+        if (!isBlank(doctor.getIdCard())) {
+            QueryWrapper<Doctor> wrapper = new QueryWrapper<Doctor>().eq("id_card", doctor.getIdCard());
+            if (currentDoctorId != null) wrapper.ne("doctor_id", currentDoctorId);
+            if (doctorMapper.selectCount(wrapper) > 0) return ActionResult.fail("医生身份证号已存在");
+        }
+        return null;
+    }
+
+    private ActionResult validatePatient(Patient patient, Long currentPatientId) {
+        if (patient.getAge() != null && (patient.getAge() <= 0 || patient.getAge() > 150)) {
+            return ActionResult.fail("患者年龄必须在1到150之间");
+        }
+        if (!isBlank(patient.getIdCard())) {
+            QueryWrapper<Patient> wrapper = new QueryWrapper<Patient>().eq("id_card", patient.getIdCard());
+            if (currentPatientId != null) wrapper.ne("patient_id", currentPatientId);
+            if (patientMapper.selectCount(wrapper) > 0) return ActionResult.fail("患者身份证号已存在");
+        }
+        return null;
+    }
+
+    private ActionResult validateDrug(Drug drug) {
+        if (drug.getPrice() != null && drug.getPrice().compareTo(BigDecimal.ZERO) < 0) {
+            return ActionResult.fail("药品单价不能小于0");
+        }
+        if (drug.getStock() != null && drug.getStock() < 0) {
+            return ActionResult.fail("药品库存不能小于0");
+        }
+        return null;
+    }
+
+    private ActionResult validateWard(Ward ward) {
+        if (ward.getTotalCapacity() != null && ward.getTotalCapacity() < 0) {
+            return ActionResult.fail("床位总数不能小于0");
+        }
+        if (ward.getAvailableBeds() != null && ward.getAvailableBeds() < 0) {
+            return ActionResult.fail("可用床位不能小于0");
+        }
+        if (ward.getTotalCapacity() != null && ward.getAvailableBeds() != null
+                && ward.getAvailableBeds() > ward.getTotalCapacity()) {
+            return ActionResult.fail("可用床位不能大于床位总数");
+        }
+        if (ward.getCost() != null && ward.getCost().compareTo(BigDecimal.ZERO) < 0) {
+            return ActionResult.fail("床位费不能小于0");
+        }
+        return null;
     }
 
     private boolean doctorHasBusinessData(Long doctorId) {

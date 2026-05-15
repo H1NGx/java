@@ -67,7 +67,7 @@ public class AuthController {
 
     @PostMapping("/doctor/register")
     public ActionResult doctorRegister(@RequestBody RegisterDTO dto) {
-        return registerController.createDoctorAccount(dto);
+        return ActionResult.fail("医生账号由系统管理员统一创建，请联系管理员开通账号");
     }
 
     @PostMapping("/logout")

@@ -7,6 +7,19 @@
       </div>
     </section>
 
+    <section class="admin-business-grid">
+      <div
+        v-for="item in businessWarnings"
+        :key="item.key"
+        class="admin-business-card"
+        :class="item.level"
+        @click="jumpByWarning(item)"
+      >
+        <strong>{{ item.title }}</strong>
+        <span>{{ item.text }}</span>
+      </div>
+    </section>
+
     <section class="admin-panel">
       <div class="admin-panel-header">
         <div>
@@ -19,7 +32,7 @@
         </div>
       </div>
 
-      <el-tabs v-model="activeResource" class="admin-tabs" @tab-change="loadResource">
+      <el-tabs v-model="activeResource" class="admin-tabs" @tab-change="handleResourceChange">
         <el-tab-pane
           v-for="config in resourceConfigs"
           :key="config.resource"
@@ -27,6 +40,75 @@
           :name="config.resource"
         />
       </el-tabs>
+
+      <div class="admin-filter-bar">
+        <el-input
+          v-model="filters.q"
+          class="admin-search"
+          clearable
+          placeholder="搜索名称、电话、身份证号、位置或规格"
+          @keyup.enter="loadResource()"
+          @clear="loadResource()"
+        >
+          <template #prefix>
+            <el-icon><Search /></el-icon>
+          </template>
+        </el-input>
+        <el-select
+          v-if="activeResource === 'doctors'"
+          v-model="filters.departmentId"
+          class="admin-filter-control"
+          placeholder="科室"
+          clearable
+          filterable
+          @change="loadResource()"
+        >
+          <el-option
+            v-for="department in rows.departments"
+            :key="department.departmentId"
+            :label="department.name"
+            :value="department.departmentId"
+          />
+        </el-select>
+        <el-select
+          v-if="['doctors', 'patients'].includes(activeResource)"
+          v-model="filters.gender"
+          class="admin-filter-control"
+          placeholder="性别"
+          clearable
+          @change="loadResource()"
+        >
+          <el-option label="男" value="男" />
+          <el-option label="女" value="女" />
+        </el-select>
+        <el-select
+          v-if="['doctors', 'patients'].includes(activeResource)"
+          v-model="filters.loginStatus"
+          class="admin-filter-control"
+          placeholder="账号状态"
+          clearable
+          @change="loadResource()"
+        >
+          <el-option label="已登录" value="已登录" />
+          <el-option label="未登录" value="未登录" />
+        </el-select>
+        <el-checkbox
+          v-if="activeResource === 'drugs'"
+          v-model="filters.lowStock"
+          @change="loadResource()"
+        >
+          仅看低库存
+        </el-checkbox>
+        <el-checkbox
+          v-if="activeResource === 'wards'"
+          v-model="filters.availableOnly"
+          @change="loadResource()"
+        >
+          仅看有空床
+        </el-checkbox>
+        <el-button type="primary" @click="loadResource()">查询</el-button>
+        <el-button @click="resetFilters">重置</el-button>
+      </div>
 
       <el-table
         v-loading="loading"
@@ -43,11 +125,32 @@
           :label="column.label"
           :min-width="column.width || 120"
           show-overflow-tooltip
-        />
-        <el-table-column label="操作" fixed="right" width="170">
+        >
+          <template #default="{ row }">
+            <el-tag v-if="column.type === 'loginStatus'" :type="row[column.prop] === '已登录' ? 'success' : 'info'">
+              {{ row[column.prop] || '未建账号' }}
+            </el-tag>
+            <el-tag v-else-if="column.type === 'stock'" :type="row.stock <= 80 ? 'warning' : 'success'">
+              {{ row.stock ?? 0 }}
+            </el-tag>
+            <el-tag v-else-if="column.type === 'beds'" :type="row.availableBeds > 0 ? 'success' : 'danger'">
+              {{ row.availableBeds ?? 0 }}
+            </el-tag>
+            <span v-else>{{ row[column.prop] ?? '-' }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" fixed="right" width="250">
           <template #default="{ row }">
             <div class="admin-row-actions">
               <el-button size="small" @click="openEdit(row)">编辑</el-button>
+              <el-button
+                v-if="['doctors', 'patients'].includes(activeResource)"
+                size="small"
+                type="warning"
+                @click="resetPassword(row)"
+              >
+                重置密码
+              </el-button>
               <el-button size="small" type="danger" @click="removeRow(row)">删除</el-button>
             </div>
           </template>
@@ -107,7 +210,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import LegacyAdminLayout from '../../components/LegacyAdminLayout.vue'
 import {
@@ -115,6 +219,7 @@ import {
   deleteAdminResource,
   getAdminSummary,
   listAdminResource,
+  resetAdminAccountPassword,
   updateAdminResource
 } from '../../api/admin'
 
@@ -148,7 +253,9 @@ const resourceConfigs = [
       { prop: 'age', label: '年龄', width: 90 },
       { prop: 'gender', label: '性别', width: 90 },
       { prop: 'contact', label: '联系方式' },
-      { prop: 'idCard', label: '身份证号', width: 180 }
+      { prop: 'idCard', label: '身份证号', width: 180 },
+      { prop: 'username', label: '登录账号', width: 120 },
+      { prop: 'loginStatus', label: '账号状态', width: 110, type: 'loginStatus' }
     ],
     fields: [
       { prop: 'name', label: '姓名', required: true },
@@ -172,7 +279,9 @@ const resourceConfigs = [
       { prop: 'age', label: '年龄', width: 90 },
       { prop: 'gender', label: '性别', width: 90 },
       { prop: 'contact', label: '联系方式' },
-      { prop: 'idCard', label: '身份证号', width: 180 }
+      { prop: 'idCard', label: '身份证号', width: 180 },
+      { prop: 'username', label: '登录账号', width: 120 },
+      { prop: 'loginStatus', label: '账号状态', width: 110, type: 'loginStatus' }
     ],
     fields: [
       { prop: 'name', label: '姓名', required: true },
@@ -193,7 +302,7 @@ const resourceConfigs = [
       { prop: 'medicationId', label: '编号', width: 90 },
       { prop: 'name', label: '药品名称' },
       { prop: 'price', label: '单价', width: 100 },
-      { prop: 'stock', label: '库存', width: 100 },
+      { prop: 'stock', label: '库存', width: 100, type: 'stock' },
       { prop: 'specification', label: '规格' }
     ],
     fields: [
@@ -213,7 +322,7 @@ const resourceConfigs = [
       { prop: 'type', label: '类型', width: 90 },
       { prop: 'location', label: '位置' },
       { prop: 'totalCapacity', label: '床位数', width: 100 },
-      { prop: 'availableBeds', label: '可用床位', width: 110 },
+      { prop: 'availableBeds', label: '可用床位', width: 110, type: 'beds' },
       { prop: 'cost', label: '床位费', width: 110 }
     ],
     fields: [
@@ -253,6 +362,14 @@ const rows = reactive({
   wards: [],
   pharmacies: []
 })
+const filters = reactive({
+  q: '',
+  departmentId: null,
+  gender: '',
+  loginStatus: '',
+  lowStock: false,
+  availableOnly: false
+})
 const form = reactive({})
 const dialogVisible = ref(false)
 const dialogMode = ref('create')
@@ -279,6 +396,31 @@ const summaryCards = computed(() => [
   { key: 'availableBedCount', label: '可用床位', value: summary.value.availableBedCount ?? 0 },
   { key: 'medicationOrderCount', label: '药品订单', value: summary.value.medicationOrderCount ?? 0 }
 ])
+const businessWarnings = computed(() => [
+  {
+    key: 'pendingAppointmentCount',
+    title: '待就诊预约',
+    text: `${summary.value.pendingAppointmentCount ?? 0} 条预约等待医生处理`,
+    level: (summary.value.pendingAppointmentCount ?? 0) > 0 ? 'warning' : 'normal',
+    resource: 'doctors'
+  },
+  {
+    key: 'lowStockDrugCount',
+    title: '低库存药品',
+    text: `${summary.value.lowStockDrugCount ?? 0} 种药品库存不高于 80`,
+    level: (summary.value.lowStockDrugCount ?? 0) > 0 ? 'danger' : 'normal',
+    resource: 'drugs',
+    filter: { lowStock: true }
+  },
+  {
+    key: 'availableBedCount',
+    title: '可用床位',
+    text: `${summary.value.availableBedCount ?? 0} 张床位可用于住院安排`,
+    level: (summary.value.availableBedCount ?? 0) > 0 ? 'normal' : 'danger',
+    resource: 'wards',
+    filter: { availableOnly: true }
+  }
+])
 
 const loadSummary = async () => {
   const res = await getAdminSummary()
@@ -289,7 +431,7 @@ const loadResource = async (resource = activeResource.value) => {
   loading.value = true
   try {
     const config = resourceConfigs.find(item => item.resource === resource)
-    const res = await listAdminResource(resource)
+    const res = await listAdminResource(resource, buildQuery(resource))
     if (res.success) {
       rows[resource] = res.payload?.[config.payloadKey] || []
     } else {
@@ -308,6 +450,54 @@ const loadAll = async () => {
   } finally {
     refreshing.value = false
   }
+}
+
+const buildQuery = (resource) => {
+  const query = {}
+  const keyword = filters.q?.trim()
+  if (keyword) query.q = keyword
+  if (resource === 'doctors') {
+    if (filters.departmentId) query.departmentId = filters.departmentId
+    if (filters.gender) query.gender = filters.gender
+    if (filters.loginStatus) query.loginStatus = filters.loginStatus
+  }
+  if (resource === 'patients') {
+    if (filters.gender) query.gender = filters.gender
+    if (filters.loginStatus) query.loginStatus = filters.loginStatus
+  }
+  if (resource === 'drugs' && filters.lowStock) query.lowStock = true
+  if (resource === 'wards' && filters.availableOnly) query.availableOnly = true
+  return query
+}
+
+const resetFilters = async () => {
+  filters.q = ''
+  filters.departmentId = null
+  filters.gender = ''
+  filters.loginStatus = ''
+  filters.lowStock = false
+  filters.availableOnly = false
+  await loadResource()
+}
+
+const resetScopedFilters = () => {
+  filters.departmentId = null
+  filters.gender = ''
+  filters.loginStatus = ''
+  filters.lowStock = false
+  filters.availableOnly = false
+}
+
+const handleResourceChange = async (resource) => {
+  resetScopedFilters()
+  await loadResource(resource)
+}
+
+const jumpByWarning = async (item) => {
+  activeResource.value = item.resource
+  await resetFilters()
+  if (item.filter) Object.assign(filters, item.filter)
+  await loadResource(item.resource)
 }
 
 const resetForm = () => {
@@ -382,6 +572,30 @@ const removeRow = async (row) => {
   }
 }
 
+const resetPassword = async (row) => {
+  const config = activeConfig.value
+  try {
+    const result = await ElMessageBox.prompt(`请输入${config.title}账号的新密码`, '重置密码', {
+      confirmButtonText: '确认重置',
+      cancelButtonText: '取消',
+      inputValue: '123456',
+      inputPattern: /^.{6,}$/,
+      inputErrorMessage: '密码长度至少6位'
+    })
+    const res = await resetAdminAccountPassword(config.resource, row[config.idKey], {
+      password: result.value
+    })
+    if (res.success) {
+      ElMessage.success(res.message || '密码已重置')
+      await loadResource(config.resource)
+      await loadSummary()
+    } else {
+      ElMessage.error(res.message || '密码重置失败')
+    }
+  } catch (_err) {
+  }
+}
+
 const getFieldOptions = (field) => {
   if (field.options) return field.options.map(value => ({ label: value, value }))
   if (field.optionsSource === 'departments') {
@@ -389,6 +603,10 @@ const getFieldOptions = (field) => {
   }
   return []
 }
+
+watch(activeResource, () => {
+  resetScopedFilters()
+})
 
 onMounted(loadAll)
 </script>

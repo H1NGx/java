@@ -38,6 +38,15 @@ public class Doctor {
     @TableField(exist = false)
     private String departmentName;
 
+    @TableField(exist = false)
+    private Long accountId;
+
+    @TableField(exist = false)
+    private String username;
+
+    @TableField(exist = false)
+    private String loginStatus;
+
     public Doctor(Long doctorId, Long departmentId, String name, Integer age,
                   String gender, String contact, String idCard) {
         this.doctorId = doctorId;

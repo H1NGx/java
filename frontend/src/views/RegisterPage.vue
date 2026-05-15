@@ -23,8 +23,8 @@
     <main class="legacy-auth-main" :class="role">
       <section class="legacy-auth-card register">
         <div class="legacy-auth-head">
-          <img :src="role === 'doctor' ? '/legacy/img/医生.png' : '/legacy/img/患者管理.png'" alt="注册图标">
-          <h2>{{ role === 'doctor' ? '医生注册' : '患者注册' }}</h2>
+          <img src="/legacy/img/患者管理.png" alt="注册图标">
+          <h2>患者注册</h2>
           <p>请填写真实信息创建账户</p>
         </div>
 
@@ -62,18 +62,6 @@
             <el-col :xs="24" :sm="12">
               <el-form-item label="联系方式" prop="contact">
                 <el-input v-model="form.contact" placeholder="请输入手机号码" maxlength="11" clearable />
-              </el-form-item>
-            </el-col>
-            <el-col v-if="role === 'doctor'" :xs="24" :sm="12">
-              <el-form-item label="所属科室" prop="departmentId">
-                <el-select v-model="form.departmentId" placeholder="请选择所属科室" style="width: 100%" clearable>
-                  <el-option
-                    v-for="department in departments"
-                    :key="department.departmentId"
-                    :label="department.name"
-                    :value="department.departmentId"
-                  />
-                </el-select>
               </el-form-item>
             </el-col>
           </el-row>
@@ -189,9 +177,9 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { patientRegister, doctorRegister, getDepartments } from '../api/auth'
+import { patientRegister } from '../api/auth'
 import { ElMessage } from 'element-plus'
 
 const router = useRouter()
@@ -199,9 +187,8 @@ const route = useRoute()
 const currentYear = new Date().getFullYear()
 
 const formRef = ref(null)
-const role = computed(() => route.query.role === 'doctor' ? 'doctor' : 'patient')
+const role = computed(() => 'patient')
 const loading = ref(false)
-const departments = ref([])
 const showSuccessDialog = ref(false)
 const successMessage = ref('')
 const helpVisible = ref(false)
@@ -213,7 +200,6 @@ const form = ref({
   gender: '男',
   age: 25,
   contact: '',
-  departmentId: null,
   password: '',
   confirmPassword: ''
 })
@@ -236,11 +222,6 @@ const validateConfirmPassword = (_rule, value, callback) => {
   else callback()
 }
 
-const validateDepartment = (_rule, value, callback) => {
-  if (role.value === 'doctor' && !value) callback(new Error('请选择所属科室'))
-  else callback()
-}
-
 const rules = {
   name: [{ required: true, message: '请输入姓名', trigger: 'blur' }],
   idCard: [{ required: true, validator: validateIdCard, trigger: 'blur' }],
@@ -248,14 +229,7 @@ const rules = {
   age: [{ required: true, message: '请输入年龄', trigger: 'blur' }],
   contact: [{ required: true, message: '请输入联系方式', trigger: 'blur' }],
   password: [{ required: true, validator: validatePassword, trigger: 'blur' }],
-  confirmPassword: [{ required: true, validator: validateConfirmPassword, trigger: 'blur' }],
-  departmentId: [{ validator: validateDepartment, trigger: 'change' }]
-}
-
-const loadDepartments = async () => {
-  if (role.value !== 'doctor') return
-  const res = await getDepartments()
-  departments.value = Array.isArray(res) ? res : []
+  confirmPassword: [{ required: true, validator: validateConfirmPassword, trigger: 'blur' }]
 }
 
 const submitRegister = async () => {
@@ -264,8 +238,7 @@ const submitRegister = async () => {
 
   loading.value = true
   try {
-    const registerFn = role.value === 'doctor' ? doctorRegister : patientRegister
-    const res = await registerFn({ ...form.value, role: role.value })
+    const res = await patientRegister({ ...form.value, role: role.value })
     if (res.success) {
       successMessage.value = res.message || '注册成功，请前往登录页面登录系统。'
       showSuccessDialog.value = true
@@ -292,12 +265,6 @@ const openHelp = (type) => {
   helpVisible.value = true
 }
 
-watch(role, () => {
-  form.value.departmentId = null
-  loadDepartments()
-})
-
-onMounted(loadDepartments)
 </script>
 
 <style scoped>

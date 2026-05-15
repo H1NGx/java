@@ -54,7 +54,7 @@
         </el-form>
 
         <div class="legacy-auth-links">
-          <button v-if="role !== 'admin'" class="legacy-auth-link" type="button" @click="jumpRegisterPage">
+          <button v-if="role === 'patient'" class="legacy-auth-link" type="button" @click="jumpRegisterPage">
             还没有账号？立即注册
           </button>
           <button class="legacy-auth-link" type="button" @click="jumpEntry">

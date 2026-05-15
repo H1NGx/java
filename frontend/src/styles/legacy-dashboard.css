@@ -181,6 +181,47 @@ a {
   line-height: 1;
 }
 
+.legacy-workspace .admin-business-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.legacy-workspace .admin-business-card {
+  display: flex;
+  min-height: 74px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid #dbeafe;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #1e3a8a;
+  cursor: pointer;
+}
+
+.legacy-workspace .admin-business-card.warning {
+  border-color: #fde68a;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.legacy-workspace .admin-business-card.danger {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.legacy-workspace .admin-business-card strong {
+  font-size: 16px;
+}
+
+.legacy-workspace .admin-business-card span {
+  font-size: 13px;
+}
+
 .legacy-workspace .admin-panel {
   padding: 18px;
   border-radius: 8px;
@@ -221,6 +262,26 @@ a {
 
 .legacy-workspace .admin-tabs {
   margin-bottom: 12px;
+}
+
+.legacy-workspace .admin-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.legacy-workspace .admin-search {
+  width: 320px;
+}
+
+.legacy-workspace .admin-filter-control {
+  width: 150px;
 }
 
 .legacy-workspace .admin-data-table {
@@ -1067,6 +1128,10 @@ a {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .legacy-workspace .admin-business-grid {
+    grid-template-columns: 1fr;
+  }
+
   .legacy-workspace .admin-panel-header {
     align-items: flex-start;
     flex-direction: column;
@@ -1075,6 +1140,11 @@ a {
   .legacy-workspace .admin-toolbar {
     width: 100%;
     justify-content: flex-start;
+  }
+
+  .legacy-workspace .admin-search,
+  .legacy-workspace .admin-filter-control {
+    width: 100%;
   }
 
   .legacy-workspace #appointment-form {

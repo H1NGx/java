@@ -31,6 +31,15 @@ public class Patient {
     @TableField("id_card")
     private String idCard;
 
+    @TableField(exist = false)
+    private Long accountId;
+
+    @TableField(exist = false)
+    private String username;
+
+    @TableField(exist = false)
+    private String loginStatus;
+
     public Patient(Long patientId, String name, Integer age, String gender,
                    String contact, String idCard) {
         this.patientId = patientId;
