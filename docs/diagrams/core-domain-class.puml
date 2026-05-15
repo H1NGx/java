@@ -1,0 +1,180 @@
+@startuml
+title Electronic Medical Record System - Core Domain Class Diagram
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam linetype ortho
+skinparam packageStyle rectangle
+
+class Patient {
+  +Long patientId
+  +String name
+  +Integer age
+  +String gender
+  +String contact
+  +String idCard
+  --
+  +createAppointment()
+  +queryMyAppointments()
+  +queryMyMedicalRecords()
+  +queryMyMedicationOrders()
+  +cancelAccount()
+}
+
+class Doctor {
+  +Long doctorId
+  +Long departmentId
+  +String name
+  +Integer age
+  +String gender
+  +String contact
+  +String idCard
+  --
+  +createMedicalRecord()
+  +createMedicationOrder()
+  +queryDailyAppointments()
+  +handlePatientAdmission()
+  +handlePatientDischarge()
+}
+
+class Department {
+  +Long departmentId
+  +String name
+  +String location
+  +String contact
+  --
+  +getDepartmentList()
+  +getDepartmentById()
+}
+
+class Appointment {
+  +Long appointmentId
+  +Long patientId
+  +Long doctorId
+  +Long departmentId
+  +LocalDateTime appointmentDate
+  +String status
+  --
+  +updateStatus()
+  +getAppointmentByPatientId()
+  +getAppointmentByDoctorIdAndDate()
+}
+
+class MedicalRecord {
+  +Long recordId
+  +Long patientId
+  +Long doctorId
+  +Long appointmentId
+  +LocalDateTime recordDate
+  +String diagnosis
+  +String treatmentPlan
+  +String prescriptionContent
+  +Long admissionId
+  +String status
+  +LocalDateTime endAt
+  --
+  +getRecordByPatientId()
+  +getRecordByPatientName()
+}
+
+class MedicationOrder {
+  +Long orderId
+  +Long patientId
+  +Long doctorId
+  +Long departmentId
+  +Long pharmacyId
+  +Long appointmentId
+  +Long medicalRecordId
+  +LocalDateTime orderDate
+  +Double orderPrice
+  +Double totalPrice
+  +String status
+  +String pickupStatus
+  --
+  +calculateTotalPrice()
+  +getOrderByPatientId()
+  +getOrderByPatientName()
+}
+
+class OrderDetail {
+  +Long detailId
+  +Long orderId
+  +Long medicationId
+  +Integer quantity
+  +BigDecimal subtotal
+  --
+  +createOrderDetail()
+  +getDetailByOrderId()
+}
+
+class Drug {
+  +Long medicationId
+  +String name
+  +BigDecimal price
+  +Integer stock
+  +String specification
+  --
+  +deductStock()
+  +getDrugList()
+  +queryDrugStock()
+}
+
+class Pharmacy {
+  +Long pharmacyId
+  +String name
+  +String location
+  +String contact
+  --
+  +getPharmacyList()
+}
+
+class AdmissionRecord {
+  +Long admissionId
+  +Long patientId
+  +Long wardId
+  +Long appointmentId
+  +LocalDateTime admissionDate
+  +LocalDateTime dischargeDate
+  +String admissionReason
+  +String status
+  --
+  +completeDischarge()
+  +getAdmissionByPatientId()
+}
+
+class Ward {
+  +Long wardId
+  +String type
+  +String location
+  +Integer totalCapacity
+  +Integer availableBeds
+  +BigDecimal cost
+  --
+  +occupyBed()
+  +releaseBed()
+  +getAvailableWards()
+}
+
+Department "1" --> "0..*" Doctor : manages
+Department "1" --> "0..*" Appointment : selectedFor
+Department "1" --> "0..*" MedicationOrder : belongsTo
+
+Patient "1" --> "0..*" Appointment : creates
+Doctor "1" --> "0..*" Appointment : handles
+
+Patient "1" --> "0..*" MedicalRecord : owns
+Doctor "1" --> "0..*" MedicalRecord : writes
+Appointment "1" --> "0..1" MedicalRecord : produces
+
+Patient "1" --> "0..*" MedicationOrder : owns
+Doctor "1" --> "0..*" MedicationOrder : creates
+MedicalRecord "1" --> "0..*" MedicationOrder : references
+Pharmacy "1" --> "0..*" MedicationOrder : dispenses
+MedicationOrder "1" --> "1..*" OrderDetail : contains
+Drug "1" --> "0..*" OrderDetail : selectedIn
+
+Patient "1" --> "0..*" AdmissionRecord : admittedAs
+Ward "1" --> "0..*" AdmissionRecord : assignedTo
+Appointment "1" --> "0..1" AdmissionRecord : mayLeadTo
+AdmissionRecord "0..1" <-- "0..1" MedicalRecord : linkedAdmission
+@enduml

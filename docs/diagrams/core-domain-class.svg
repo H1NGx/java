@@ -1,0 +1,262 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1120" viewBox="0 0 1600 1120">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#4b5563"/>
+    </marker>
+    <style>
+      .page { fill: #f8fafc; }
+      .title { font: 700 26px "Segoe UI", Arial, sans-serif; fill: #111827; }
+      .subtitle { font: 400 14px "Segoe UI", Arial, sans-serif; fill: #475569; }
+      .class-box { fill: #ffffff; stroke: #334155; stroke-width: 1.4; rx: 4; }
+      .class-head { fill: #e0f2fe; stroke: #334155; stroke-width: 1.4; }
+      .class-name { font: 700 16px "Segoe UI", Arial, sans-serif; fill: #0f172a; }
+      .member { font: 13px Consolas, "Courier New", monospace; fill: #1f2937; }
+      .section-line { stroke: #94a3b8; stroke-width: 1; }
+      .rel { fill: none; stroke: #4b5563; stroke-width: 1.5; marker-end: url(#arrow); }
+      .label { font: 12px "Segoe UI", Arial, sans-serif; fill: #374151; }
+      .cardinal { font: 12px "Segoe UI", Arial, sans-serif; fill: #111827; font-weight: 600; }
+    </style>
+  </defs>
+
+  <rect class="page" x="0" y="0" width="1600" height="1120"/>
+  <text class="title" x="40" y="42">Electronic Medical Record System - Core Domain Class Diagram</text>
+  <text class="subtitle" x="40" y="66">Generated from current backend domain entities. Use the .drawio file for editable layout.</text>
+
+  <!-- Relationships -->
+  <path class="rel" d="M 565 180 L 620 180"/>
+  <text class="cardinal" x="571" y="171">0..*</text>
+  <text class="cardinal" x="596" y="171">1</text>
+  <text class="label" x="578" y="204">manages</text>
+
+  <path class="rel" d="M 745 300 L 745 390"/>
+  <text class="cardinal" x="753" y="319">1</text>
+  <text class="cardinal" x="753" y="381">0..*</text>
+  <text class="label" x="756" y="350">belongsTo</text>
+
+  <path class="rel" d="M 745 300 C 745 340 165 340 165 390"/>
+  <text class="label" x="386" y="331">selectedFor</text>
+
+  <path class="rel" d="M 165 320 L 165 390"/>
+  <text class="cardinal" x="174" y="340">1</text>
+  <text class="cardinal" x="174" y="383">0..*</text>
+  <text class="label" x="177" y="362">creates</text>
+
+  <path class="rel" d="M 455 320 C 455 354 290 354 290 422"/>
+  <text class="label" x="330" y="350">handles</text>
+
+  <path class="rel" d="M 165 650 C 165 685 455 685 455 720"/>
+  <text class="label" x="258" y="676">admittedAs</text>
+
+  <path class="rel" d="M 455 320 L 455 390"/>
+  <text class="label" x="466" y="362">writes</text>
+
+  <path class="rel" d="M 290 520 L 330 520"/>
+  <text class="label" x="294" y="506">produces</text>
+
+  <path class="rel" d="M 455 650 L 455 720"/>
+  <text class="label" x="466" y="692">linkedAdmission</text>
+
+  <path class="rel" d="M 580 520 L 620 520"/>
+  <text class="label" x="586" y="506">references</text>
+
+  <path class="rel" d="M 165 650 C 165 685 745 685 745 650"/>
+  <text class="label" x="420" y="677">owns</text>
+
+  <path class="rel" d="M 455 320 C 455 354 745 354 745 390"/>
+  <text class="label" x="582" y="350">creates</text>
+
+  <path class="rel" d="M 870 520 L 910 520"/>
+  <text class="label" x="875" y="506">contains</text>
+
+  <path class="rel" d="M 1160 520 L 1200 520"/>
+  <text class="label" x="1163" y="506">selectedIn</text>
+
+  <path class="rel" d="M 1035 720 L 820 650"/>
+  <text class="label" x="910" y="675">dispenses</text>
+
+  <path class="rel" d="M 745 720 L 580 800"/>
+  <text class="label" x="610" y="752">assignedTo</text>
+
+  <path class="rel" d="M 165 650 C 165 695 390 695 455 720"/>
+  <text class="label" x="238" y="704">mayLeadTo</text>
+
+  <!-- Patient -->
+  <g transform="translate(40 90)">
+    <rect class="class-box" width="250" height="230"/>
+    <rect class="class-head" width="250" height="34"/>
+    <text class="class-name" x="14" y="23">Patient</text>
+    <text class="member" x="14" y="58">+ patientId: Long</text>
+    <text class="member" x="14" y="76">+ name: String</text>
+    <text class="member" x="14" y="94">+ age: Integer</text>
+    <text class="member" x="14" y="112">+ gender: String</text>
+    <text class="member" x="14" y="130">+ contact: String</text>
+    <text class="member" x="14" y="148">+ idCard: String</text>
+    <line class="section-line" x1="0" y1="162" x2="250" y2="162"/>
+    <text class="member" x="14" y="184">+ createAppointment()</text>
+    <text class="member" x="14" y="202">+ queryMyAppointments()</text>
+    <text class="member" x="14" y="220">+ queryMyMedicalRecords()</text>
+  </g>
+
+  <!-- Doctor -->
+  <g transform="translate(330 90)">
+    <rect class="class-box" width="250" height="230"/>
+    <rect class="class-head" width="250" height="34"/>
+    <text class="class-name" x="14" y="23">Doctor</text>
+    <text class="member" x="14" y="58">+ doctorId: Long</text>
+    <text class="member" x="14" y="76">+ departmentId: Long</text>
+    <text class="member" x="14" y="94">+ name: String</text>
+    <text class="member" x="14" y="112">+ age: Integer</text>
+    <text class="member" x="14" y="130">+ gender: String</text>
+    <text class="member" x="14" y="148">+ contact: String</text>
+    <line class="section-line" x1="0" y1="162" x2="250" y2="162"/>
+    <text class="member" x="14" y="184">+ createMedicalRecord()</text>
+    <text class="member" x="14" y="202">+ createMedicationOrder()</text>
+    <text class="member" x="14" y="220">+ handlePatientAdmission()</text>
+  </g>
+
+  <!-- Department -->
+  <g transform="translate(620 90)">
+    <rect class="class-box" width="250" height="210"/>
+    <rect class="class-head" width="250" height="34"/>
+    <text class="class-name" x="14" y="23">Department</text>
+    <text class="member" x="14" y="58">+ departmentId: Long</text>
+    <text class="member" x="14" y="76">+ name: String</text>
+    <text class="member" x="14" y="94">+ location: String</text>
+    <text class="member" x="14" y="112">+ contact: String</text>
+    <line class="section-line" x1="0" y1="128" x2="250" y2="128"/>
+    <text class="member" x="14" y="152">+ getDepartmentList()</text>
+    <text class="member" x="14" y="170">+ getDepartmentById()</text>
+  </g>
+
+  <!-- Appointment -->
+  <g transform="translate(40 390)">
+    <rect class="class-box" width="250" height="260"/>
+    <rect class="class-head" width="250" height="34"/>
+    <text class="class-name" x="14" y="23">Appointment</text>
+    <text class="member" x="14" y="58">+ appointmentId: Long</text>
+    <text class="member" x="14" y="76">+ patientId: Long</text>
+    <text class="member" x="14" y="94">+ doctorId: Long</text>
+    <text class="member" x="14" y="112">+ departmentId: Long</text>
+    <text class="member" x="14" y="130">+ appointmentDate</text>
+    <text class="member" x="14" y="148">+ status: String</text>
+    <line class="section-line" x1="0" y1="164" x2="250" y2="164"/>
+    <text class="member" x="14" y="188">+ updateStatus()</text>
+    <text class="member" x="14" y="206">+ getAppointmentByPatientId()</text>
+    <text class="member" x="14" y="224">+ getAppointmentByDoctorIdAndDate()</text>
+  </g>
+
+  <!-- MedicalRecord -->
+  <g transform="translate(330 390)">
+    <rect class="class-box" width="250" height="260"/>
+    <rect class="class-head" width="250" height="34"/>
+    <text class="class-name" x="14" y="23">MedicalRecord</text>
+    <text class="member" x="14" y="58">+ recordId: Long</text>
+    <text class="member" x="14" y="76">+ patientId: Long</text>
+    <text class="member" x="14" y="94">+ doctorId: Long</text>
+    <text class="member" x="14" y="112">+ appointmentId: Long</text>
+    <text class="member" x="14" y="130">+ recordDate</text>
+    <text class="member" x="14" y="148">+ diagnosis: String</text>
+    <text class="member" x="14" y="166">+ treatmentPlan: String</text>
+    <text class="member" x="14" y="184">+ admissionId: Long</text>
+    <line class="section-line" x1="0" y1="198" x2="250" y2="198"/>
+    <text class="member" x="14" y="222">+ getRecordByPatientId()</text>
+    <text class="member" x="14" y="240">+ getRecordByPatientName()</text>
+  </g>
+
+  <!-- MedicationOrder -->
+  <g transform="translate(620 390)">
+    <rect class="class-box" width="250" height="260"/>
+    <rect class="class-head" width="250" height="34"/>
+    <text class="class-name" x="14" y="23">MedicationOrder</text>
+    <text class="member" x="14" y="58">+ orderId: Long</text>
+    <text class="member" x="14" y="76">+ patientId: Long</text>
+    <text class="member" x="14" y="94">+ doctorId: Long</text>
+    <text class="member" x="14" y="112">+ departmentId: Long</text>
+    <text class="member" x="14" y="130">+ pharmacyId: Long</text>
+    <text class="member" x="14" y="148">+ medicalRecordId: Long</text>
+    <text class="member" x="14" y="166">+ totalPrice: Double</text>
+    <text class="member" x="14" y="184">+ pickupStatus: String</text>
+    <line class="section-line" x1="0" y1="198" x2="250" y2="198"/>
+    <text class="member" x="14" y="222">+ calculateTotalPrice()</text>
+    <text class="member" x="14" y="240">+ getOrderByPatientId()</text>
+  </g>
+
+  <!-- OrderDetail -->
+  <g transform="translate(910 390)">
+    <rect class="class-box" width="250" height="230"/>
+    <rect class="class-head" width="250" height="34"/>
+    <text class="class-name" x="14" y="23">OrderDetail</text>
+    <text class="member" x="14" y="58">+ detailId: Long</text>
+    <text class="member" x="14" y="76">+ orderId: Long</text>
+    <text class="member" x="14" y="94">+ medicationId: Long</text>
+    <text class="member" x="14" y="112">+ quantity: Integer</text>
+    <text class="member" x="14" y="130">+ subtotal: BigDecimal</text>
+    <line class="section-line" x1="0" y1="148" x2="250" y2="148"/>
+    <text class="member" x="14" y="172">+ createOrderDetail()</text>
+    <text class="member" x="14" y="190">+ getDetailByOrderId()</text>
+  </g>
+
+  <!-- Drug -->
+  <g transform="translate(1200 390)">
+    <rect class="class-box" width="250" height="230"/>
+    <rect class="class-head" width="250" height="34"/>
+    <text class="class-name" x="14" y="23">Drug</text>
+    <text class="member" x="14" y="58">+ medicationId: Long</text>
+    <text class="member" x="14" y="76">+ name: String</text>
+    <text class="member" x="14" y="94">+ price: BigDecimal</text>
+    <text class="member" x="14" y="112">+ stock: Integer</text>
+    <text class="member" x="14" y="130">+ specification: String</text>
+    <line class="section-line" x1="0" y1="148" x2="250" y2="148"/>
+    <text class="member" x="14" y="172">+ deductStock()</text>
+    <text class="member" x="14" y="190">+ getDrugList()</text>
+    <text class="member" x="14" y="208">+ queryDrugStock()</text>
+  </g>
+
+  <!-- AdmissionRecord -->
+  <g transform="translate(330 720)">
+    <rect class="class-box" width="250" height="250"/>
+    <rect class="class-head" width="250" height="34"/>
+    <text class="class-name" x="14" y="23">AdmissionRecord</text>
+    <text class="member" x="14" y="58">+ admissionId: Long</text>
+    <text class="member" x="14" y="76">+ patientId: Long</text>
+    <text class="member" x="14" y="94">+ wardId: Long</text>
+    <text class="member" x="14" y="112">+ appointmentId: Long</text>
+    <text class="member" x="14" y="130">+ admissionDate</text>
+    <text class="member" x="14" y="148">+ dischargeDate</text>
+    <text class="member" x="14" y="166">+ admissionReason</text>
+    <text class="member" x="14" y="184">+ status: String</text>
+    <line class="section-line" x1="0" y1="198" x2="250" y2="198"/>
+    <text class="member" x="14" y="222">+ completeDischarge()</text>
+    <text class="member" x="14" y="240">+ getAdmissionByPatientId()</text>
+  </g>
+
+  <!-- Ward -->
+  <g transform="translate(620 720)">
+    <rect class="class-box" width="250" height="230"/>
+    <rect class="class-head" width="250" height="34"/>
+    <text class="class-name" x="14" y="23">Ward</text>
+    <text class="member" x="14" y="58">+ wardId: Long</text>
+    <text class="member" x="14" y="76">+ type: String</text>
+    <text class="member" x="14" y="94">+ location: String</text>
+    <text class="member" x="14" y="112">+ totalCapacity: Integer</text>
+    <text class="member" x="14" y="130">+ availableBeds: Integer</text>
+    <text class="member" x="14" y="148">+ cost: BigDecimal</text>
+    <line class="section-line" x1="0" y1="164" x2="250" y2="164"/>
+    <text class="member" x="14" y="188">+ occupyBed()</text>
+    <text class="member" x="14" y="206">+ releaseBed()</text>
+    <text class="member" x="14" y="224">+ getAvailableWards()</text>
+  </g>
+
+  <!-- Pharmacy -->
+  <g transform="translate(910 720)">
+    <rect class="class-box" width="250" height="190"/>
+    <rect class="class-head" width="250" height="34"/>
+    <text class="class-name" x="14" y="23">Pharmacy</text>
+    <text class="member" x="14" y="58">+ pharmacyId: Long</text>
+    <text class="member" x="14" y="76">+ name: String</text>
+    <text class="member" x="14" y="94">+ location: String</text>
+    <text class="member" x="14" y="112">+ contact: String</text>
+    <line class="section-line" x1="0" y1="128" x2="250" y2="128"/>
+    <text class="member" x="14" y="152">+ getPharmacyList()</text>
+  </g>
+</svg>
