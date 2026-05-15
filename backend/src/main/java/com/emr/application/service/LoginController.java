@@ -1,15 +1,24 @@
 package com.emr.application.service;
 
-import com.emr.domain.entity.*;
-import com.emr.infrastructure.mapper.*;
-import com.emr.application.dto.*;
+import com.emr.application.dto.ActionResult;
+import com.emr.application.dto.LoginDTO;
+import com.emr.domain.entity.AdminAccount;
+import com.emr.domain.entity.Doctor;
+import com.emr.domain.entity.DoctorAccount;
+import com.emr.domain.entity.Patient;
+import com.emr.domain.entity.PatientAccount;
+import com.emr.infrastructure.mapper.AdminAccountMapper;
+import com.emr.infrastructure.mapper.DoctorAccountMapper;
+import com.emr.infrastructure.mapper.DoctorMapper;
+import com.emr.infrastructure.mapper.PatientAccountMapper;
+import com.emr.infrastructure.mapper.PatientMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
 
 /**
- * 登录控制类 (文档 图26 登录顺序图, 图44 边界类图)
+ * 登录控制类（文档 图6 登录顺序图、图34 边界类图）
  * 方法: verifyLoginInfo, getBaseInfo, updateLoginStatus
  */
 @Service
@@ -23,46 +32,36 @@ public class LoginController {
     private final PatientMapper patientMapper;
 
     /**
-     * 图26: getLoginInfo() → verifyPassword() → getUserBaseInfo() → updateLoginStatus()
+     * 图6: getLoginInfo() -> verifyPassword() -> getUserBaseInfo() -> updateLoginStatus()
      */
     public ActionResult verifyLoginInfo(LoginDTO dto) {
-        if (dto.getUsername() == null || dto.getPassword() == null) {
-            return ActionResult.fail("用户名或密码不能为空");
+        ActionResult baseCheck = normalizeLoginDTO(dto);
+        if (!baseCheck.isSuccess()) return baseCheck;
+
+        return switch (dto.getRole()) {
+            case "admin" -> verifyAdmin(dto);
+            case "doctor" -> verifyDoctor(dto);
+            case "patient" -> verifyPatient(dto);
+            case "staff" -> verifyStaff(dto);
+            default -> ActionResult.fail("用户角色不正确");
+        };
+    }
+
+    public ActionResult verifyStaff(LoginDTO dto) {
+        ActionResult baseCheck = normalizeLoginDTO(dto);
+        if (!baseCheck.isSuccess()) return baseCheck;
+
+        AdminAccount adminAccount = adminAccountMapper.getByUsername(dto.getUsername());
+        if (adminAccount != null) {
+            return verifyAdmin(dto);
         }
 
-        if ("admin".equals(dto.getRole())) {
-            AdminAccount account = adminAccountMapper.getByUsername(dto.getUsername());
-            if (account == null) return ActionResult.fail("用户不存在");
-            if (!account.verifyPassword(dto.getPassword())) return ActionResult.fail("密码错误");
-            account.updateLoginStatus("已登录");
-            adminAccountMapper.updateLoginStatus(account.getAccountId(), "已登录");
-            return ActionResult.ok("登录成功", Map.of("user", account, "role", "admin"));
+        DoctorAccount doctorAccount = doctorAccountMapper.getByUsername(dto.getUsername());
+        if (doctorAccount != null) {
+            return verifyDoctor(dto);
         }
 
-        Long userId = parseNumericUsername(dto.getUsername());
-        if (userId == null) return ActionResult.fail("用户名格式不正确");
-
-        if ("doctor".equals(dto.getRole())) {
-            DoctorAccount account = doctorAccountMapper.getByDoctorId(userId);
-            if (account == null) return ActionResult.fail("用户不存在");
-            if (!account.verifyPassword(dto.getPassword())) return ActionResult.fail("密码错误");
-            Doctor doctor = doctorMapper.getByDoctorId(userId);
-            if (doctor == null) return ActionResult.fail("医生基础信息不存在");
-            account.updateLoginStatus("已登录");
-            doctorAccountMapper.updateLoginStatus(userId, "已登录");
-            return ActionResult.ok("登录成功", Map.of("user", doctor, "role", "doctor"));
-        } else if ("patient".equals(dto.getRole())) {
-            PatientAccount account = patientAccountMapper.getByPatientId(userId);
-            if (account == null) return ActionResult.fail("用户不存在");
-            if (!account.verifyPassword(dto.getPassword())) return ActionResult.fail("密码错误");
-            Patient patient = patientMapper.getByPatientId(userId);
-            if (patient == null) return ActionResult.fail("患者基础信息不存在");
-            account.updateLoginStatus("已登录");
-            patientAccountMapper.updateLoginStatus(userId, "已登录");
-            return ActionResult.ok("登录成功", Map.of("user", patient, "role", "patient"));
-        } else {
-            return ActionResult.fail("用户角色不正确");
-        }
+        return ActionResult.fail("医护账号不存在，请确认账号是否为管理员账号或医生账号");
     }
 
     public Object getBaseInfo(Long userId, String role) {
@@ -85,11 +84,45 @@ public class LoginController {
         }
     }
 
-    private Long parseNumericUsername(String username) {
-        try {
-            return Long.parseLong(username);
-        } catch (NumberFormatException e) {
-            return null;
+    private ActionResult verifyAdmin(LoginDTO dto) {
+        AdminAccount account = adminAccountMapper.getByUsername(dto.getUsername());
+        if (account == null) return ActionResult.fail("用户不存在");
+        if (!account.verifyPassword(dto.getPassword())) return ActionResult.fail("密码错误");
+        account.updateLoginStatus("已登录");
+        adminAccountMapper.updateLoginStatus(account.getAccountId(), "已登录");
+        return ActionResult.ok("登录成功", Map.of("user", account, "role", "admin"));
+    }
+
+    private ActionResult verifyDoctor(LoginDTO dto) {
+        DoctorAccount account = doctorAccountMapper.getByUsername(dto.getUsername());
+        if (account == null) return ActionResult.fail("用户不存在");
+        if (!account.verifyPassword(dto.getPassword())) return ActionResult.fail("密码错误");
+        Doctor doctor = doctorMapper.getByDoctorId(account.getDoctorId());
+        if (doctor == null) return ActionResult.fail("医生基础信息不存在");
+        account.updateLoginStatus("已登录");
+        doctorAccountMapper.updateLoginStatus(account.getDoctorId(), "已登录");
+        return ActionResult.ok("登录成功", Map.of("user", doctor, "role", "doctor"));
+    }
+
+    private ActionResult verifyPatient(LoginDTO dto) {
+        PatientAccount account = patientAccountMapper.getByUsername(dto.getUsername());
+        if (account == null) return ActionResult.fail("用户不存在");
+        if (!account.verifyPassword(dto.getPassword())) return ActionResult.fail("密码错误");
+        Patient patient = patientMapper.getByPatientId(account.getPatientId());
+        if (patient == null) return ActionResult.fail("患者基础信息不存在");
+        account.updateLoginStatus("已登录");
+        patientAccountMapper.updateLoginStatus(account.getPatientId(), "已登录");
+        return ActionResult.ok("登录成功", Map.of("user", patient, "role", "patient"));
+    }
+
+    private ActionResult normalizeLoginDTO(LoginDTO dto) {
+        if (dto == null || dto.getUsername() == null || dto.getPassword() == null) {
+            return ActionResult.fail("用户名或密码不能为空");
         }
+        dto.setUsername(dto.getUsername().trim());
+        if (dto.getUsername().isEmpty() || dto.getPassword().isEmpty()) {
+            return ActionResult.fail("用户名或密码不能为空");
+        }
+        return ActionResult.ok("ok");
     }
 }

@@ -15,13 +15,14 @@ import com.emr.infrastructure.mapper.PatientMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
 import java.util.Map;
 
 /**
- * 注册控制类 (任务书注册顺序图、边界/控制类图)
+ * 注册控制类（任务书注册顺序图、边界/控制类图）
  * 方法: verifyPasswordStrength, checkIDRepeat, createPatientAccount,
- *       createDoctorAccount, verifyDoctor
+ * createDoctorAccount, verifyDoctor
  */
 @Service
 @RequiredArgsConstructor
@@ -69,15 +70,21 @@ public class RegisterController {
         patient.setIdCard(dto.getIdCard().trim());
         patientMapper.insert(patient);
 
+        String username = formatPatientUsername(patient.getPatientId());
+        if (patientAccountMapper.getByUsername(username) != null) {
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            return ActionResult.fail("患者登录账号已存在，请联系管理员处理");
+        }
+
         PatientAccount account = new PatientAccount();
         account.setPatientId(patient.getPatientId());
-        account.setUsername(String.valueOf(patient.getPatientId()));
+        account.setUsername(username);
         account.setPassword(dto.getPassword());
         account.setLoginStatus("未登录");
         patientAccountMapper.insert(account);
 
-        return ActionResult.ok("注册成功！您的账号是：" + patient.getPatientId(),
-                Map.of("patientId", patient.getPatientId(), "username", String.valueOf(patient.getPatientId())));
+        return ActionResult.ok("注册成功！您的账号是：" + username,
+                Map.of("patientId", patient.getPatientId(), "username", username));
     }
 
     @Transactional
@@ -97,15 +104,21 @@ public class RegisterController {
         doctor.setDepartmentId(dto.getDepartmentId());
         doctorMapper.insert(doctor);
 
+        String username = formatDoctorUsername(doctor.getDoctorId());
+        if (doctorAccountMapper.getByUsername(username) != null) {
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            return ActionResult.fail("医生登录账号已存在，请联系管理员处理");
+        }
+
         DoctorAccount account = new DoctorAccount();
         account.setDoctorId(doctor.getDoctorId());
-        account.setUsername(String.valueOf(doctor.getDoctorId()));
+        account.setUsername(username);
         account.setPassword(dto.getPassword());
         account.setLoginStatus("未登录");
         doctorAccountMapper.insert(account);
 
-        return ActionResult.ok("注册成功！您的账号是：" + doctor.getDoctorId(),
-                Map.of("doctorId", doctor.getDoctorId(), "username", String.valueOf(doctor.getDoctorId())));
+        return ActionResult.ok("注册成功！您的账号是：" + username,
+                Map.of("doctorId", doctor.getDoctorId(), "username", username));
     }
 
     public ActionResult verifyDoctor(RegisterDTO dto) {
@@ -137,6 +150,14 @@ public class RegisterController {
         ActionResult passwordCheck = verifyPasswordStrength(dto.getPassword());
         if (!passwordCheck.isSuccess()) return passwordCheck;
         return checkIDRepeat(dto.getIdCard(), role);
+    }
+
+    private String formatDoctorUsername(Long doctorId) {
+        return "dc" + String.format("%06d", doctorId);
+    }
+
+    private String formatPatientUsername(Long patientId) {
+        return "p" + String.format("%06d", patientId);
     }
 
     private boolean isBlank(String value) {

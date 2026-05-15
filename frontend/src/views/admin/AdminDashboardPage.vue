@@ -324,7 +324,7 @@ const resourceConfigs = [
       { prop: 'gender', label: '性别', type: 'select', options: ['男', '女'] },
       { prop: 'contact', label: '联系方式' },
       { prop: 'idCard', label: '身份证号', required: true },
-      { prop: 'username', label: '登录账号', createOnly: true },
+      { prop: 'username', label: '登录账号（留空自动生成）', createOnly: true },
       { prop: 'password', label: '初始密码', createOnly: true }
     ]
   },
@@ -348,7 +348,7 @@ const resourceConfigs = [
       { prop: 'gender', label: '性别', type: 'select', options: ['男', '女'] },
       { prop: 'contact', label: '联系方式' },
       { prop: 'idCard', label: '身份证号', required: true },
-      { prop: 'username', label: '登录账号', createOnly: true },
+      { prop: 'username', label: '登录账号（留空自动生成）', createOnly: true },
       { prop: 'password', label: '初始密码', createOnly: true }
     ]
   },
@@ -611,6 +611,14 @@ const submitForm = async () => {
   const missing = visibleFields.value.find(field => field.required && (form[field.prop] === undefined || form[field.prop] === null || form[field.prop] === ''))
   if (missing) {
     ElMessage.error(`请填写${missing.label}`)
+    return
+  }
+  if (dialogMode.value === 'create' && activeResource.value === 'doctors' && form.username && !/^dc\d{6}$/.test(form.username)) {
+    ElMessage.error('医生账号必须为dc开头的8位账号，例如dc000001')
+    return
+  }
+  if (dialogMode.value === 'create' && activeResource.value === 'patients' && form.username && !/^p\d{6}$/.test(form.username)) {
+    ElMessage.error('患者账号必须为p开头的7位账号，例如p000001')
     return
   }
 

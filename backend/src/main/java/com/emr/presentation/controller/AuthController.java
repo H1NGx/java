@@ -1,19 +1,33 @@
 package com.emr.presentation.controller;
 
-import com.emr.application.dto.*;
+import com.emr.application.dto.ActionResult;
+import com.emr.application.dto.LoginDTO;
+import com.emr.application.dto.RegisterDTO;
 import com.emr.application.service.LoginController;
 import com.emr.application.service.RegisterController;
-import com.emr.domain.entity.*;
-import com.emr.infrastructure.mapper.*;
+import com.emr.domain.entity.AdminAccount;
+import com.emr.domain.entity.Department;
+import com.emr.domain.entity.Doctor;
+import com.emr.domain.entity.Patient;
+import com.emr.infrastructure.mapper.AdminAccountMapper;
+import com.emr.infrastructure.mapper.DepartmentMapper;
+import com.emr.infrastructure.mapper.DoctorMapper;
+import com.emr.infrastructure.mapper.PatientMapper;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
-import java.util.*;
+import java.util.List;
+import java.util.Map;
 
 /**
- * REST API - 认证 (登录/注册/登出)
- * 对应文档 图26 登录, 图35/36 注册, 图25 登出
+ * REST API - 认证（登录/注册/登出）
+ * 对应文档 图6 登录、图35/36 注册、图5 登出
  */
 @RestController
 @RequestMapping("/api/auth")
@@ -31,11 +45,7 @@ public class AuthController {
     public ActionResult doctorLogin(@RequestBody LoginDTO dto, HttpSession session) {
         dto.setRole("doctor");
         ActionResult result = loginController.verifyLoginInfo(dto);
-        if (result.isSuccess()) {
-            session.setAttribute("userId", ((Doctor) result.getPayload().get("user")).getDoctorId());
-            session.setAttribute("role", "doctor");
-            session.setAttribute("doctorUserId", ((Doctor) result.getPayload().get("user")).getDoctorId());
-        }
+        applyLoginSession(result, session);
         return result;
     }
 
@@ -43,11 +53,7 @@ public class AuthController {
     public ActionResult patientLogin(@RequestBody LoginDTO dto, HttpSession session) {
         dto.setRole("patient");
         ActionResult result = loginController.verifyLoginInfo(dto);
-        if (result.isSuccess()) {
-            session.setAttribute("userId", ((Patient) result.getPayload().get("user")).getPatientId());
-            session.setAttribute("role", "patient");
-            session.setAttribute("patientUserId", ((Patient) result.getPayload().get("user")).getPatientId());
-        }
+        applyLoginSession(result, session);
         return result;
     }
 
@@ -55,11 +61,15 @@ public class AuthController {
     public ActionResult adminLogin(@RequestBody LoginDTO dto, HttpSession session) {
         dto.setRole("admin");
         ActionResult result = loginController.verifyLoginInfo(dto);
-        if (result.isSuccess()) {
-            session.setAttribute("userId", ((AdminAccount) result.getPayload().get("user")).getAccountId());
-            session.setAttribute("role", "admin");
-            session.setAttribute("adminUserId", ((AdminAccount) result.getPayload().get("user")).getAccountId());
-        }
+        applyLoginSession(result, session);
+        return result;
+    }
+
+    @PostMapping("/staff/login")
+    public ActionResult staffLogin(@RequestBody LoginDTO dto, HttpSession session) {
+        dto.setRole("staff");
+        ActionResult result = loginController.verifyStaff(dto);
+        applyLoginSession(result, session);
         return result;
     }
 
@@ -113,5 +123,24 @@ public class AuthController {
             return ActionResult.ok("ok", Map.of("user", admin, "role", "admin"));
         }
         return ActionResult.fail("用户角色不正确");
+    }
+
+    private void applyLoginSession(ActionResult result, HttpSession session) {
+        if (!result.isSuccess() || result.getPayload() == null) return;
+        Object user = result.getPayload().get("user");
+        String role = (String) result.getPayload().get("role");
+        if ("doctor".equals(role) && user instanceof Doctor doctor) {
+            session.setAttribute("userId", doctor.getDoctorId());
+            session.setAttribute("role", "doctor");
+            session.setAttribute("doctorUserId", doctor.getDoctorId());
+        } else if ("patient".equals(role) && user instanceof Patient patient) {
+            session.setAttribute("userId", patient.getPatientId());
+            session.setAttribute("role", "patient");
+            session.setAttribute("patientUserId", patient.getPatientId());
+        } else if ("admin".equals(role) && user instanceof AdminAccount admin) {
+            session.setAttribute("userId", admin.getAccountId());
+            session.setAttribute("role", "admin");
+            session.setAttribute("adminUserId", admin.getAccountId());
+        }
     }
 }

@@ -236,9 +236,13 @@ public class AdminController {
 
         DoctorAccount account = new DoctorAccount();
         account.setDoctorId(doctor.getDoctorId());
-        account.setUsername(accountUsername(body, doctor.getDoctorId()));
+        account.setUsername(doctorUsername(body, doctor.getDoctorId()));
         account.setPassword(accountPassword(body));
         account.setLoginStatus("未登录");
+        if (!isDoctorUsername(account.getUsername())) {
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            return ActionResult.fail("医生账号必须为dc开头的8位账号，例如dc000001");
+        }
         if (doctorAccountMapper.selectCount(new QueryWrapper<DoctorAccount>().eq("username", account.getUsername())) > 0) {
             TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
             return ActionResult.fail("医生登录账号已存在");
@@ -331,9 +335,13 @@ public class AdminController {
 
         PatientAccount account = new PatientAccount();
         account.setPatientId(patient.getPatientId());
-        account.setUsername(accountUsername(body, patient.getPatientId()));
+        account.setUsername(patientUsername(body, patient.getPatientId()));
         account.setPassword(accountPassword(body));
         account.setLoginStatus("未登录");
+        if (!isPatientUsername(account.getUsername())) {
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            return ActionResult.fail("患者账号必须为p开头的7位账号，例如p000001");
+        }
         if (patientAccountMapper.selectCount(new QueryWrapper<PatientAccount>().eq("username", account.getUsername())) > 0) {
             TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
             return ActionResult.fail("患者登录账号已存在");
@@ -720,9 +728,30 @@ public class AdminController {
         }
     }
 
-    private String accountUsername(Map<String, Object> body, Long id) {
+    private String doctorUsername(Map<String, Object> body, Long id) {
         String username = asString(body.get("username"));
-        return isBlank(username) ? String.valueOf(id) : username;
+        return isBlank(username) ? formatDoctorUsername(id) : username;
+    }
+
+    private String patientUsername(Map<String, Object> body, Long id) {
+        String username = asString(body.get("username"));
+        return isBlank(username) ? formatPatientUsername(id) : username;
+    }
+
+    private String formatDoctorUsername(Long doctorId) {
+        return "dc" + String.format("%06d", doctorId);
+    }
+
+    private String formatPatientUsername(Long patientId) {
+        return "p" + String.format("%06d", patientId);
+    }
+
+    private boolean isDoctorUsername(String username) {
+        return username != null && username.matches("^dc\\d{6}$");
+    }
+
+    private boolean isPatientUsername(String username) {
+        return username != null && username.matches("^p\\d{6}$");
     }
 
     private String accountPassword(Map<String, Object> body) {

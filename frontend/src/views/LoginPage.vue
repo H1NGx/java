@@ -41,7 +41,7 @@
           @keyup.enter="getLoginInfo"
         >
           <el-form-item label="账号" prop="username">
-            <el-input v-model="form.username" placeholder="请输入您的账号" clearable />
+            <el-input v-model="form.username" :placeholder="accountPlaceholder" clearable />
           </el-form-item>
           <el-form-item label="密码" prop="password">
             <el-input v-model="form.password" type="password" placeholder="请输入您的密码" show-password />
@@ -142,7 +142,7 @@
 import { ref, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '../stores/user'
-import { adminLogin, doctorLogin, patientLogin } from '../api/auth'
+import { patientLogin, staffLogin } from '../api/auth'
 import { ElMessage } from 'element-plus'
 
 const router = useRouter()
@@ -153,16 +153,24 @@ const currentYear = new Date().getFullYear()
 const formRef = ref(null)
 const role = computed(() => {
   const queryRole = route.query.role
-  return ['doctor', 'admin'].includes(queryRole) ? queryRole : 'patient'
+  return ['doctor', 'admin', 'staff'].includes(queryRole) ? 'staff' : 'patient'
 })
 const roleMeta = computed(() => {
   const metas = {
     patient: { title: '患者登录', icon: '/legacy/img/患者管理.png', home: '/patient/appointments' },
-    doctor: { title: '医生登录', icon: '/legacy/img/医生.png', home: '/doctor/treatment' },
-    admin: { title: '管理员登录', icon: '/legacy/img/个人.png', home: '/admin/dashboard' }
+    staff: { title: '医护登录', icon: '/legacy/img/医生.png', home: '/doctor/treatment' }
   }
   return metas[role.value]
 })
+const homeByRole = {
+  patient: '/patient/appointments',
+  doctor: '/doctor/treatment',
+  admin: '/admin/dashboard'
+}
+const accountPlaceholder = computed(() => role.value === 'staff'
+  ? '管理员输入admin，医生输入dc000001格式账号'
+  : '请输入p000001格式患者账号'
+)
 const loading = ref(false)
 const errorMsg = ref('')
 const helpVisible = ref(false)
@@ -184,12 +192,7 @@ const getLoginInfo = async () => {
 
   loading.value = true
   try {
-    const loginMap = {
-      patient: patientLogin,
-      doctor: doctorLogin,
-      admin: adminLogin
-    }
-    const loginFn = loginMap[role.value]
+    const loginFn = role.value === 'staff' ? staffLogin : patientLogin
     const res = await loginFn({
       username: form.value.username,
       password: form.value.password,
@@ -197,9 +200,10 @@ const getLoginInfo = async () => {
     })
 
     if (res.success) {
-      userStore.setUser(res.payload.user, role.value)
+      const actualRole = res.payload.role || role.value
+      userStore.setUser(res.payload.user, actualRole)
       ElMessage.success('登录成功')
-      router.push(roleMeta.value.home)
+      router.push(homeByRole[actualRole] || roleMeta.value.home)
     } else {
       errorMsg.value = res.message || '账号或密码错误！'
     }
