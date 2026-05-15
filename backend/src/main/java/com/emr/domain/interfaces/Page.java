@@ -1,9 +1,7 @@
 package com.emr.domain.interfaces;
 
 /**
- * 页面接口 (文档 接口图 Page接口)
- * 每个页面都要实现ShowPage展示页面的方法
+ * 兼容旧代码的页面接口；语义与 UML 中 PageInterface 一致。
  */
-public interface Page {
-    void showPage();
+public interface Page extends PageInterface {
 }

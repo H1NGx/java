@@ -4,17 +4,17 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import lombok.AllArgsConstructor;
 
 import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 医疗记录 (文档 图40: MedicalRecord)
- * 属性: recordId, patientId, doctorId, recordDate, diagnosis,
- *       treatmentPlan, prescriptionContent, admissionId
+ * 医疗记录 (任务书类图 MedicalRecord)
+ * 属性: recordId, patientId, doctorId, appointmentId, recordDate,
+ *       diagnosis, treatmentPlan, prescriptionContent, admissionId, status, endAt
  * 方法: getRecordByPatientId, getRecordByPatientName
  */
 @Data
@@ -31,6 +31,9 @@ public class MedicalRecord {
     @TableField("doctor_id")
     private Long doctorId;
 
+    @TableField("appointment_id")
+    private Long appointmentId;
+
     @TableField("record_date")
     private LocalDateTime recordDate;
 
@@ -44,6 +47,35 @@ public class MedicalRecord {
 
     @TableField("admission_id")
     private Long admissionId;
+
+    private String status;
+
+    @TableField("end_at")
+    private LocalDateTime endAt;
+
+    @TableField(exist = false)
+    private String patientName;
+
+    @TableField(exist = false)
+    private Integer patientAge;
+
+    @TableField(exist = false)
+    private String patientGender;
+
+    @TableField(exist = false)
+    private String patientIdCard;
+
+    @TableField(exist = false)
+    private String doctorName;
+
+    @TableField(exist = false)
+    private String departmentName;
+
+    @TableField(exist = false)
+    private String wardType;
+
+    @TableField(exist = false)
+    private String wardLocation;
 
     public List<MedicalRecord> getRecordByPatientId(Long patientId) {
         return List.of();

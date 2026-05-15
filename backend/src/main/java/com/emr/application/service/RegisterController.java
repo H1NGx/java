@@ -1,8 +1,17 @@
 package com.emr.application.service;
 
-import com.emr.domain.entity.*;
-import com.emr.infrastructure.mapper.*;
-import com.emr.application.dto.*;
+import com.emr.application.dto.ActionResult;
+import com.emr.application.dto.RegisterDTO;
+import com.emr.domain.entity.Department;
+import com.emr.domain.entity.Doctor;
+import com.emr.domain.entity.DoctorAccount;
+import com.emr.domain.entity.Patient;
+import com.emr.domain.entity.PatientAccount;
+import com.emr.infrastructure.mapper.DepartmentMapper;
+import com.emr.infrastructure.mapper.DoctorAccountMapper;
+import com.emr.infrastructure.mapper.DoctorMapper;
+import com.emr.infrastructure.mapper.PatientAccountMapper;
+import com.emr.infrastructure.mapper.PatientMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,8 +19,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Map;
 
 /**
- * 注册控制类 (文档 图35/36 注册顺序图, 图44 边界类图)
- * 方法: verifyPasswordStrength, checkIDRepeat, createPatientAccount, createDoctorAccount, verifyDoctor
+ * 注册控制类 (任务书注册顺序图、边界/控制类图)
+ * 方法: verifyPasswordStrength, checkIDRepeat, createPatientAccount,
+ *       createDoctorAccount, verifyDoctor
  */
 @Service
 @RequiredArgsConstructor
@@ -31,28 +41,32 @@ public class RegisterController {
     }
 
     public ActionResult checkIDRepeat(String idCard, String role) {
-        // In a real implementation, query the DB for duplicate id_card
-        return ActionResult.ok("ID可用");
+        if (idCard == null || idCard.trim().isEmpty()) {
+            return ActionResult.fail("身份证号不能为空");
+        }
+        String normalizedId = idCard.trim();
+        int repeatCount = 0;
+        if ("doctor".equals(role)) {
+            repeatCount = doctorMapper.countByIdCard(normalizedId);
+        } else if ("patient".equals(role)) {
+            repeatCount = patientMapper.countByIdCard(normalizedId);
+        } else {
+            repeatCount = doctorMapper.countByIdCard(normalizedId) + patientMapper.countByIdCard(normalizedId);
+        }
+        return repeatCount > 0 ? ActionResult.fail("该身份证号已注册") : ActionResult.ok("ID可用");
     }
 
     @Transactional
     public ActionResult createPatientAccount(RegisterDTO dto) {
-        if (dto.getName() == null || dto.getIdCard() == null || dto.getPassword() == null) {
-            return ActionResult.fail("信息不允许为空");
-        }
-        if (dto.getIdCard().length() != 18) {
-            return ActionResult.fail("身份证号必须为18位");
-        }
-        if (!dto.getPassword().equals(dto.getConfirmPassword())) {
-            return ActionResult.fail("两次密码不一致");
-        }
+        ActionResult baseCheck = validateCommonRegisterInfo(dto, "patient");
+        if (!baseCheck.isSuccess()) return baseCheck;
 
         Patient patient = new Patient();
-        patient.setName(dto.getName());
+        patient.setName(dto.getName().trim());
         patient.setAge(dto.getAge());
         patient.setGender(dto.getGender());
-        patient.setContact(dto.getContact());
-        patient.setIdCard(dto.getIdCard());
+        patient.setContact(dto.getContact().trim());
+        patient.setIdCard(dto.getIdCard().trim());
         patientMapper.insert(patient);
 
         PatientAccount account = new PatientAccount();
@@ -63,30 +77,23 @@ public class RegisterController {
         patientAccountMapper.insert(account);
 
         return ActionResult.ok("注册成功！您的账号是：" + patient.getPatientId(),
-                Map.of("patientId", patient.getPatientId()));
+                Map.of("patientId", patient.getPatientId(), "username", String.valueOf(patient.getPatientId())));
     }
 
     @Transactional
     public ActionResult createDoctorAccount(RegisterDTO dto) {
-        if (dto.getName() == null || dto.getIdCard() == null || dto.getPassword() == null) {
-            return ActionResult.fail("信息不允许为空");
-        }
-        if (dto.getIdCard().length() != 18) {
-            return ActionResult.fail("身份证号必须为18位");
-        }
-        if (!dto.getPassword().equals(dto.getConfirmPassword())) {
-            return ActionResult.fail("两次密码不一致");
-        }
+        ActionResult baseCheck = validateCommonRegisterInfo(dto, "doctor");
+        if (!baseCheck.isSuccess()) return baseCheck;
 
         ActionResult verifyResult = verifyDoctor(dto);
         if (!verifyResult.isSuccess()) return verifyResult;
 
         Doctor doctor = new Doctor();
-        doctor.setName(dto.getName());
+        doctor.setName(dto.getName().trim());
         doctor.setAge(dto.getAge());
         doctor.setGender(dto.getGender());
-        doctor.setContact(dto.getContact());
-        doctor.setIdCard(dto.getIdCard());
+        doctor.setContact(dto.getContact().trim());
+        doctor.setIdCard(dto.getIdCard().trim());
         doctor.setDepartmentId(dto.getDepartmentId());
         doctorMapper.insert(doctor);
 
@@ -98,7 +105,7 @@ public class RegisterController {
         doctorAccountMapper.insert(account);
 
         return ActionResult.ok("注册成功！您的账号是：" + doctor.getDoctorId(),
-                Map.of("doctorId", doctor.getDoctorId()));
+                Map.of("doctorId", doctor.getDoctorId(), "username", String.valueOf(doctor.getDoctorId())));
     }
 
     public ActionResult verifyDoctor(RegisterDTO dto) {
@@ -110,5 +117,29 @@ public class RegisterController {
             return ActionResult.fail("所选科室不存在");
         }
         return ActionResult.ok("验证通过");
+    }
+
+    private ActionResult validateCommonRegisterInfo(RegisterDTO dto, String role) {
+        if (dto == null) return ActionResult.fail("注册信息不能为空");
+        if (isBlank(dto.getName()) || isBlank(dto.getIdCard()) || isBlank(dto.getGender())
+                || dto.getAge() == null || isBlank(dto.getContact()) || isBlank(dto.getPassword())) {
+            return ActionResult.fail("信息不允许为空");
+        }
+        if (!dto.getIdCard().trim().matches("^[0-9Xx]{18}$")) {
+            return ActionResult.fail("身份证号必须为18位数字或末位X");
+        }
+        if (dto.getAge() <= 0 || dto.getAge() > 120) {
+            return ActionResult.fail("年龄范围不正确");
+        }
+        if (!dto.getPassword().equals(dto.getConfirmPassword())) {
+            return ActionResult.fail("两次密码不一致");
+        }
+        ActionResult passwordCheck = verifyPasswordStrength(dto.getPassword());
+        if (!passwordCheck.isSuccess()) return passwordCheck;
+        return checkIDRepeat(dto.getIdCard(), role);
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
     }
 }

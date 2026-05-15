@@ -1,15 +1,43 @@
 package com.emr.presentation.controller;
 
-import com.emr.application.dto.*;
-import com.emr.application.service.*;
-import com.emr.domain.entity.*;
-import com.emr.infrastructure.mapper.*;
+import com.emr.application.dto.ActionResult;
+import com.emr.application.service.DoctorInfoController;
+import com.emr.application.service.DoctorMedicationOrderController;
+import com.emr.application.service.DoctorTreatmentController;
+import com.emr.domain.entity.AdmissionRecord;
+import com.emr.domain.entity.Appointment;
+import com.emr.domain.entity.Doctor;
+import com.emr.domain.entity.Drug;
+import com.emr.domain.entity.MedicalRecord;
+import com.emr.domain.entity.MedicationOrder;
+import com.emr.domain.entity.OrderDetail;
+import com.emr.domain.entity.Pharmacy;
+import com.emr.domain.entity.Ward;
+import com.emr.infrastructure.mapper.AdmissionRecordMapper;
+import com.emr.infrastructure.mapper.AppointmentMapper;
+import com.emr.infrastructure.mapper.DoctorMapper;
+import com.emr.infrastructure.mapper.DrugMapper;
+import com.emr.infrastructure.mapper.MedicalRecordMapper;
+import com.emr.infrastructure.mapper.MedicationOrderMapper;
+import com.emr.infrastructure.mapper.OrderDetailMapper;
+import com.emr.infrastructure.mapper.PharmacyMapper;
+import com.emr.infrastructure.mapper.WardMapper;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 @RestController
 @RequestMapping("/api/doctor")
@@ -27,113 +55,118 @@ public class DoctorController {
     private final WardMapper wardMapper;
     private final DrugMapper drugMapper;
     private final PharmacyMapper pharmacyMapper;
+    private final AdmissionRecordMapper admissionRecordMapper;
 
     private Long getDoctorId(HttpSession session) {
         return (Long) session.getAttribute("userId");
     }
 
-    // === 图20 医生执行出院 ===
     @GetMapping("/inpatients")
     public ActionResult getInpatients(HttpSession session) {
-        // QueryTargetInpatient
         Long doctorId = getDoctorId(session);
-        List<Appointment> appointments = appointmentMapper.getAppointmentByDoctorIdAndDate(doctorId, null);
-        List<AdmissionRecord> admissions = new ArrayList<>();
-        for (Appointment a : appointments) {
-            // Find active admissions for these patients
-            List<AdmissionRecord> records = appointmentMapper.getAppointmentByPatientId(a.getPatientId())
-                    .stream().map(appt -> {
-                        AdmissionRecord r = new AdmissionRecord();
-                        r.setPatientId(appt.getPatientId());
-                        return r;
-                    }).toList();
-            admissions.addAll(records);
-        }
+        List<AdmissionRecord> admissions = admissionRecordMapper.getActiveAdmissionsByDoctorId(doctorId);
         return ActionResult.ok("ok", Map.of("inpatients", admissions));
     }
 
     @PutMapping("/discharge")
     public ActionResult discharge(@RequestBody Map<String, Object> body, HttpSession session) {
-        Long admissionId = Long.valueOf(body.get("admissionId").toString());
-        Long wardId = Long.valueOf(body.get("wardId").toString());
-        // 图20: ConveyInformation → UpdateAdmissionRecord → GetWardByAdmissionId → UpdateBedStatus
-        treatmentController.updateAdmissionRecord(admissionId, LocalDateTime.now(), "已出院");
-        treatmentController.updateBedStatus(wardId, true);
+        Long doctorId = getDoctorId(session);
+        Long admissionId = parseLong(body.get("admissionId"));
+        Long appointmentId = parseLong(body.get("appointmentId"));
+        Long patientId = parseLong(body.get("patientId"));
+
+        AdmissionRecord admission = null;
+        if (admissionId != null) {
+            admission = admissionRecordMapper.getAdmissionDetailById(admissionId);
+        } else {
+            List<AdmissionRecord> activeAdmissions = admissionRecordMapper.getActiveAdmissionsByDoctorId(doctorId);
+            for (AdmissionRecord candidate : activeAdmissions) {
+                boolean sameAppointment = appointmentId != null && Objects.equals(candidate.getAppointmentId(), appointmentId);
+                boolean samePatient = patientId != null && Objects.equals(candidate.getPatientId(), patientId);
+                if (sameAppointment || samePatient) {
+                    admission = candidate;
+                    break;
+                }
+            }
+        }
+
+        if (admission == null) return ActionResult.fail("未找到住院记录");
+        if (admission.getDischargeDate() != null || "已出院".equals(admission.getStatus())) {
+            return ActionResult.fail("该患者已出院");
+        }
+        if (medicationOrderMapper.countPendingPickupByPatientId(admission.getPatientId()) > 0) {
+            return ActionResult.fail("患者仍有未取药订单，不能办理出院");
+        }
+
+        treatmentController.updateAdmissionRecord(admission.getAdmissionId(), LocalDateTime.now(), "已出院");
+        treatmentController.updateBedStatus(admission.getWardId(), true);
+        medicalRecordMapper.updateStatusByAdmissionId(admission.getAdmissionId(), "已出院", LocalDateTime.now());
+        if (admission.getAppointmentId() != null) {
+            appointmentMapper.updateStatus(admission.getAppointmentId(), "已出院");
+        } else if (appointmentId != null) {
+            appointmentMapper.updateStatus(appointmentId, "已出院");
+        }
         return ActionResult.ok("出院操作成功");
     }
 
-    // === 图27 医生病人诊断 ===
     @GetMapping("/appointments")
     public ActionResult getAppointments(@RequestParam(required = false) String date,
                                          HttpSession session) {
         Long doctorId = getDoctorId(session);
-        List<Appointment> appointments;
-        if (date != null && !date.isEmpty()) {
-            appointments = appointmentMapper.getAppointmentByDoctorIdAndDate(doctorId, date);
-        } else {
-            appointments = appointmentMapper.getAppointmentByDoctorIdAndDate(doctorId,
-                    java.time.LocalDate.now().toString());
-        }
+        List<Appointment> appointments = (date != null && !date.isEmpty())
+                ? appointmentMapper.getAppointmentByDoctorIdAndDate(doctorId, date)
+                : appointmentMapper.getAppointmentByDoctorId(doctorId);
         return ActionResult.ok("ok", Map.of("appointments", appointments));
     }
 
     @PostMapping("/prescriptions")
     public ActionResult submitPrescription(@RequestBody Map<String, Object> body, HttpSession session) {
-        // 图27: ShowPrescriptionWindow → ConveyInformation → createMedicalRecord → createAdmissionRecord
         Long doctorId = getDoctorId(session);
-        Long patientId = Long.valueOf(body.get("patientId").toString());
-        Long appointmentId = Long.valueOf(body.get("appointmentId").toString());
-        String diagnosis = (String) body.get("diagnosis");
-        String treatmentPlan = (String) body.get("treatmentPlan");
-        String prescriptionContent = (String) body.get("prescriptionContent");
-        boolean needAdmission = Boolean.TRUE.equals(body.get("needAdmission"));
-        Long wardId = body.get("wardId") != null ? Long.valueOf(body.get("wardId").toString()) : null;
-        String wardType = (String) body.get("wardType");
+        Long patientId = parseLong(body.get("patientId"));
+        Long appointmentId = parseLong(body.get("appointmentId"));
+        String diagnosis = asString(body.get("diagnosis"));
+        String treatmentPlan = asString(body.get("treatmentPlan"));
+        String prescriptionContent = asString(body.get("prescriptionContent"));
+        boolean needAdmission = parseBoolean(body.get("needAdmission"));
+        Long wardId = parseLong(body.get("wardId"));
+        String wardType = asString(body.get("wardType"));
 
         return treatmentController.prescribeDrug(patientId, doctorId, appointmentId,
                 diagnosis, treatmentPlan, prescriptionContent, needAdmission, wardId, wardType);
     }
 
-    // === 图21 医生查看处方 ===
     @GetMapping("/prescriptions")
     public ActionResult getPrescriptions(@RequestParam(required = false) String patientName,
                                           HttpSession session) {
         Long doctorId = getDoctorId(session);
-        // GetMedicalRecordByDoctorId or GetMedicalRecordByDoctorIdAndName
-        List<MedicalRecord> records;
-        if (patientName != null && !patientName.isEmpty()) {
-            records = medicalRecordMapper.getRecordByDoctorIdAndName(doctorId, patientName);
-        } else {
-            records = medicalRecordMapper.getRecordByDoctorId(doctorId);
-        }
+        List<MedicalRecord> records = (patientName != null && !patientName.isEmpty())
+                ? medicalRecordMapper.getRecordByDoctorIdAndName(doctorId, patientName)
+                : medicalRecordMapper.getRecordByDoctorId(doctorId);
         return ActionResult.ok("ok", Map.of("prescriptions", records));
     }
 
     @GetMapping("/prescriptions/{id}")
     public ActionResult getPrescriptionDetail(@PathVariable Long id, HttpSession session) {
-        // 图21: GetMedicalRecordDetailById → ShowPrescriptionDetailWindow
         MedicalRecord record = medicalRecordMapper.getMedicalRecordDetailById(id);
         if (record == null) return ActionResult.fail("未找到处方信息");
-        // Also get medications for this record
         return ActionResult.ok("ok", Map.of("prescription", record));
     }
 
-    // === 图28 医生开药品订单 ===
     @PostMapping("/drug-orders")
     public ActionResult createDrugOrder(@RequestBody Map<String, Object> body, HttpSession session) {
         Long doctorId = getDoctorId(session);
-        Long patientId = Long.valueOf(body.get("patientId").toString());
-        Long pharmacyId = Long.valueOf(body.get("pharmacyId").toString());
-        Long departmentId = body.get("departmentId") != null ?
-                Long.valueOf(body.get("departmentId").toString()) : null;
+        Long patientId = parseLong(body.get("patientId"));
+        Long pharmacyId = parseLong(body.get("pharmacyId"));
+        Long departmentId = parseLong(body.get("departmentId"));
+        Long appointmentId = parseLong(body.get("appointmentId"));
+        Long medicalRecordId = parseLong(body.get("medicalRecordId"));
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> drugItems = (List<Map<String, Object>>) body.get("drugItems");
 
         return treatmentController.createMedicationOrder(patientId, doctorId, pharmacyId,
-                departmentId, drugItems);
+                departmentId, appointmentId, medicalRecordId, drugItems);
     }
 
-    // === 图22/29 医生查看/取消订单 ===
     @GetMapping("/drug-orders")
     public ActionResult getDrugOrders(@RequestParam(required = false) String patientName,
                                        @RequestParam(required = false) Long orderId,
@@ -144,7 +177,7 @@ public class DoctorController {
             orders = medicationOrderController.getMedicationOrderByDoctorIdAndName(doctorId, patientName);
         } else if (orderId != null) {
             MedicationOrder order = medicationOrderController.getMedicationOrderDetailById(orderId);
-            orders = order != null ? List.of(order) : List.of();
+            orders = order != null && Objects.equals(order.getDoctorId(), doctorId) ? List.of(order) : List.of();
         } else {
             orders = medicationOrderController.queryMedicationOrderByDoctorId(doctorId);
         }
@@ -153,8 +186,9 @@ public class DoctorController {
 
     @GetMapping("/drug-orders/{id}")
     public ActionResult getDrugOrderDetail(@PathVariable Long id, HttpSession session) {
+        Long doctorId = getDoctorId(session);
         MedicationOrder order = medicationOrderController.getMedicationOrderDetailById(id);
-        if (order == null) return ActionResult.fail("未找到订单信息");
+        if (order == null || !Objects.equals(order.getDoctorId(), doctorId)) return ActionResult.fail("未找到订单信息");
         List<OrderDetail> details = orderDetailMapper.getDetailByOrderId(id);
         return ActionResult.ok("ok", Map.of("order", order, "details", details));
     }
@@ -165,7 +199,6 @@ public class DoctorController {
         return medicationOrderController.cancelMedicationOrder(id, doctorId);
     }
 
-    // === 图31 医生个人信息 ===
     @GetMapping("/profile")
     public ActionResult getProfile(HttpSession session) {
         Long doctorId = getDoctorId(session);
@@ -192,7 +225,6 @@ public class DoctorController {
         return result;
     }
 
-    // === 辅助数据 ===
     @GetMapping("/wards")
     public List<Ward> getAvailableWards() {
         return wardMapper.getAvailableWards();
@@ -206,5 +238,22 @@ public class DoctorController {
     @GetMapping("/pharmacies")
     public List<Pharmacy> getPharmacies() {
         return pharmacyMapper.selectList(null);
+    }
+
+    private Long parseLong(Object value) {
+        if (value == null) return null;
+        if (value instanceof Number number) return number.longValue();
+        String text = value.toString().trim();
+        return text.isEmpty() ? null : Long.valueOf(text);
+    }
+
+    private boolean parseBoolean(Object value) {
+        if (value == null) return false;
+        if (value instanceof Boolean bool) return bool;
+        return Boolean.parseBoolean(value.toString());
+    }
+
+    private String asString(Object value) {
+        return value == null ? null : value.toString();
     }
 }

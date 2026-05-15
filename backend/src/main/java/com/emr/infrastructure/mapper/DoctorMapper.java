@@ -16,4 +16,7 @@ public interface DoctorMapper extends BaseMapper<Doctor> {
 
     @Select("SELECT * FROM doctors WHERE doctor_id = #{doctorId}")
     Doctor getByDoctorId(@Param("doctorId") Long doctorId);
+
+    @Select("SELECT COUNT(1) FROM doctors WHERE id_card = #{idCard}")
+    int countByIdCard(@Param("idCard") String idCard);
 }

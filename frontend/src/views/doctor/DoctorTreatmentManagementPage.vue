@@ -1,7 +1,7 @@
 <template>
-  <el-container class="page-container">
+  <el-container class="page-container doctor-dashboard">
     <el-header style="padding:0;height:auto">
-      <el-menu mode="horizontal" :default-active="activeMenu" router>
+      <el-menu mode="vertical" :default-active="activeMenu" router>
         <el-menu-item index="/">首页</el-menu-item>
         <el-menu-item index="/doctor/treatment">就诊安排</el-menu-item>
         <el-menu-item index="/doctor/prescriptions">处方管理</el-menu-item>
@@ -184,7 +184,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 const router = useRouter()
 const activeMenu = ref('/doctor/treatment')
 
-const filterDate = ref('')
+const filterDate = ref(null)
 const appointments = ref([])
 const loading = ref(false)
 
@@ -302,6 +302,7 @@ const submitDrugOrder = async () => {
   try {
     const res = await doctorApi.createDrugOrder({
       patientId: currentAppointment.value.patientId,
+      appointmentId: currentAppointment.value.appointmentId,
       pharmacyId: orderForm.value.pharmacyId,
       departmentId: currentAppointment.value.departmentId,
       drugItems: orderForm.value.drugItems

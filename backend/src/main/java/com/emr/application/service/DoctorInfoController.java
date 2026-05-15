@@ -1,14 +1,23 @@
 package com.emr.application.service;
 
-import com.emr.domain.entity.*;
-import com.emr.infrastructure.mapper.*;
-import com.emr.application.dto.*;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.emr.application.dto.ActionResult;
+import com.emr.domain.entity.Appointment;
+import com.emr.domain.entity.Doctor;
+import com.emr.domain.entity.DoctorAccount;
+import com.emr.domain.entity.MedicalRecord;
+import com.emr.infrastructure.mapper.AppointmentMapper;
+import com.emr.infrastructure.mapper.DoctorAccountMapper;
+import com.emr.infrastructure.mapper.DoctorMapper;
+import com.emr.infrastructure.mapper.MedicalRecordMapper;
+import com.emr.infrastructure.mapper.MedicationOrderMapper;
+import com.emr.infrastructure.mapper.OrderDetailMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 医生信息控制类 (文档 图31 修改个人信息, 图44)
+ * 医生信息控制类 (任务书修改个人信息/注销账户活动图)
  * 方法: verifyPassword, deleteAccount, updateUserInfo
  */
 @Service
@@ -17,10 +26,11 @@ public class DoctorInfoController {
 
     private final DoctorMapper doctorMapper;
     private final DoctorAccountMapper doctorAccountMapper;
+    private final AppointmentMapper appointmentMapper;
+    private final MedicalRecordMapper medicalRecordMapper;
+    private final MedicationOrderMapper medicationOrderMapper;
+    private final OrderDetailMapper orderDetailMapper;
 
-    /**
-     * 图31: getUpdatedInfo → verifyPassword → updateUserInfo / resetPassword
-     */
     @Transactional
     public ActionResult updateUserInfo(Long doctorId, String newContact, String oldPassword, String newPassword) {
         Doctor doctor = doctorMapper.getByDoctorId(doctorId);
@@ -44,18 +54,16 @@ public class DoctorInfoController {
         return ActionResult.ok("个人信息修改成功");
     }
 
-    /**
-     * 图38: ShowConfirmWindow → cancelAccount → verifyPassword → deleteAccount → deleteUser
-     */
     @Transactional
     public ActionResult deleteAccount(Long doctorId, String password) {
         DoctorAccount account = doctorAccountMapper.getByDoctorId(doctorId);
         if (account == null) return ActionResult.fail("账户不存在");
+        if (!verifyPassword(account, password)) return ActionResult.fail("密码验证失败");
 
-        if (!verifyPassword(account, password)) {
-            return ActionResult.fail("密码验证失败");
-        }
-
+        orderDetailMapper.deleteByDoctorId(doctorId);
+        medicationOrderMapper.deleteByDoctorId(doctorId);
+        medicalRecordMapper.delete(new QueryWrapper<MedicalRecord>().eq("doctor_id", doctorId));
+        appointmentMapper.delete(new QueryWrapper<Appointment>().eq("doctor_id", doctorId));
         doctorAccountMapper.deleteById(account.getAccountId());
         doctorMapper.deleteById(doctorId);
         return ActionResult.ok("账号注销成功");

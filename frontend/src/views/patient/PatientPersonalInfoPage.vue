@@ -1,7 +1,7 @@
 <template>
-  <el-container class="page-container">
+  <el-container class="page-container patient-dashboard">
     <el-header style="padding:0;height:auto">
-      <el-menu mode="horizontal" :default-active="activeMenu" router>
+      <el-menu mode="vertical" :default-active="activeMenu" router>
         <el-menu-item index="/">首页</el-menu-item>
         <el-menu-item index="/patient/appointments">预约管理</el-menu-item>
         <el-menu-item index="/patient/records">医疗记录</el-menu-item>

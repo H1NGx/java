@@ -71,6 +71,7 @@ public class Doctor {
         order.setOrderPrice(0.0);
         order.setTotalPrice(0.0);
         order.setStatus("待取药");
+        order.setPickupStatus("未取药");
         return order;
     }
 

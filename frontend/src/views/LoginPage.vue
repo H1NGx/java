@@ -1,121 +1,140 @@
 <template>
-  <div class="login-page">
-    <!-- ==================== Header ==================== -->
-    <header class="site-header">
-      <div class="header-inner">
-        <div class="logo" @click="jumpEntry">
-          <el-icon :size="28"><Monitor /></el-icon>
-          <span class="logo-text">e-Health 电子医疗系统</span>
+  <div class="legacy-public-page">
+    <header class="legacy-header">
+      <div class="legacy-header-container">
+        <div class="legacy-logo" @click="jumpEntry">
+          <img src="/legacy/img/医疗.png" alt="医疗图标">
+          <span>电子医疗系统</span>
         </div>
-        <nav class="main-nav">
-          <span class="nav-item">首页</span>
-          <span class="nav-item">医疗资讯</span>
-          <el-dropdown trigger="hover">
-            <span class="nav-item dropdown-trigger">
-              帮助 <el-icon><ArrowDown /></el-icon>
+        <nav class="legacy-nav">
+          <span class="legacy-nav-item is-active" @click="jumpEntry">首页</span>
+          <a class="legacy-nav-item" href="http://chinamedicalnewss.cn/" target="_blank">医疗资讯</a>
+          <span class="legacy-nav-item legacy-help">
+            帮助
+            <span class="legacy-help-menu">
+              <button type="button" @click="openHelp('patient')">患者帮助</button>
+              <button type="button" @click="openHelp('doctor')">医生帮助</button>
             </span>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item>患者帮助</el-dropdown-item>
-                <el-dropdown-item>医生帮助</el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
+          </span>
         </nav>
       </div>
     </header>
 
-    <!-- ==================== Login Form ==================== -->
-    <main class="login-body">
-      <el-card class="login-card" shadow="hover">
-        <template #header>
-          <h2 class="login-title">{{ role === 'doctor' ? '医生登录' : '患者登录' }}</h2>
-        </template>
+    <main class="legacy-auth-main" :class="role">
+      <section class="legacy-auth-card">
+        <div class="legacy-auth-head">
+          <img :src="role === 'doctor' ? '/legacy/img/医生.png' : '/legacy/img/患者管理.png'" alt="登录图标">
+          <h2>{{ role === 'doctor' ? '医生登录' : '患者登录' }}</h2>
+          <p>欢迎回来，请登录您的账户</p>
+        </div>
+
+        <div v-if="errorMsg" class="legacy-auth-alert">
+          <span>{{ errorMsg }}</span>
+        </div>
+
         <el-form
           ref="formRef"
           :model="form"
           :rules="rules"
+          class="legacy-auth-form"
           label-position="top"
-          size="large"
           @keyup.enter="getLoginInfo"
         >
           <el-form-item label="账号" prop="username">
-            <el-input
-              v-model="form.username"
-              placeholder="请输入账号（身份证号/工号）"
-              :prefix-icon="User"
-              clearable
-            />
+            <el-input v-model="form.username" placeholder="请输入您的账号" clearable />
           </el-form-item>
           <el-form-item label="密码" prop="password">
-            <el-input
-              v-model="form.password"
-              type="password"
-              placeholder="请输入密码"
-              :prefix-icon="Lock"
-              show-password
-            />
+            <el-input v-model="form.password" type="password" placeholder="请输入您的密码" show-password />
           </el-form-item>
-
-          <!-- Error message display -->
-          <div v-if="errorMsg" class="error-msg">
-            <el-icon><WarningFilled /></el-icon>
-            <span>{{ errorMsg }}</span>
-          </div>
-
           <el-form-item>
-            <el-button
-              type="primary"
-              :loading="loading"
-              style="width: 100%"
-              @click="getLoginInfo"
-            >
+            <el-button class="legacy-auth-submit" :loading="loading" @click="getLoginInfo">
               登 录
             </el-button>
           </el-form-item>
         </el-form>
 
-        <div class="login-links">
-          <el-button link @click="jumpRegisterPage">还没有账号？立即注册</el-button>
-          <el-button link @click="jumpEntry">返回首页</el-button>
+        <div class="legacy-auth-links">
+          <button class="legacy-auth-link" type="button" @click="jumpRegisterPage">
+            还没有账号？立即注册
+          </button>
+          <button class="legacy-auth-link" type="button" @click="jumpEntry">
+            返回首页
+          </button>
         </div>
-      </el-card>
+      </section>
     </main>
 
-    <!-- ==================== Footer ==================== -->
-    <footer class="site-footer">
-      <div class="footer-inner">
-        <div class="footer-col">
+    <footer class="legacy-footer">
+      <div class="legacy-footer-container">
+        <section>
           <h4>关于我们</h4>
-          <p>e-Health 电子医疗系统致力于为患者和医生提供高效、安全、便捷的在线医疗服务，推动医疗信息化建设。</p>
-        </div>
-        <div class="footer-col">
+          <p>电子医疗系统致力于提供专业、便捷的线上医疗服务，让您足不出户就能享受优质医疗资源。</p>
+        </section>
+        <section>
           <h4>快速链接</h4>
           <ul>
-            <li><a href="#">首页</a></li>
-            <li><a href="#">医疗资讯</a></li>
-            <li><a href="#">帮助中心</a></li>
-            <li><a href="#">隐私政策</a></li>
+            <li><a href="/">回到首页</a></li>
+            <li><a href="/patient/appointments">预约挂号</a></li>
+            <li><a href="/patient/records">医疗记录</a></li>
+            <li><a href="/patient/profile">个人信息</a></li>
+            <li><a href="/patient/drug-orders">药品查询</a></li>
           </ul>
-        </div>
-        <div class="footer-col">
+        </section>
+        <section>
           <h4>联系方式</h4>
-          <ul>
-            <li>电话：400-123-4567</li>
-            <li>邮箱：support@e-health.com</li>
-            <li>地址：北京市海淀区中关村科技园区</li>
-          </ul>
-        </div>
-        <div class="footer-col">
+          <p>客服电话: 133-9313-0618</p>
+          <p>邮箱: 2782815590@qq.com</p>
+          <p>地址: 南昌市青山湖区南京东路235号</p>
+        </section>
+        <section>
           <h4>关注我们</h4>
-          <p>微信服务号：e-Health-EMR</p>
-          <p>新浪微博：@e-Health电子医疗</p>
-        </div>
+          <div class="legacy-social">
+            <span>微信</span>
+            <span>Facebook</span>
+            <span>LinkedIn</span>
+          </div>
+        </section>
       </div>
-      <div class="footer-bottom">
-        <p>&copy; {{ currentYear }} e-Health 电子医疗系统 版权所有 | 京ICP备xxxxxxxx号</p>
+      <div class="legacy-footer-bottom">
+        &copy; {{ currentYear }} 电子医疗系统 版权所有 | 隐私政策 | 服务条款
       </div>
     </footer>
+
+    <el-dialog
+      v-model="helpVisible"
+      :title="helpType === 'patient' ? '患者使用帮助' : '医生使用帮助'"
+      width="600px"
+      class="legacy-help-modal"
+    >
+      <template v-if="helpType === 'patient'">
+        <h4>主要功能</h4>
+        <ul>
+          <li>预约管理 - 在线预约医生门诊时间</li>
+          <li>医疗记录 - 查看个人就诊历史和处方信息</li>
+          <li>药品管理 - 查询药品订单和用药记录</li>
+          <li>个人信息 - 管理个人资料和联系方式</li>
+        </ul>
+        <div class="legacy-help-contact">
+          <h4>患者专属客服</h4>
+          <p>电话: 133-9313-0618 (9:00-18:00)</p>
+          <p>邮箱: 2782815590@qq.com</p>
+        </div>
+      </template>
+      <template v-else>
+        <h4>工作台功能</h4>
+        <ul>
+          <li>就诊安排 - 管理患者预约、开具处方和药品订单</li>
+          <li>处方管理 - 查看电子处方</li>
+          <li>药品订单 - 查看药品订单详情</li>
+          <li>个人信息 - 管理个人资料和联系方式</li>
+        </ul>
+        <div class="legacy-help-contact">
+          <h4>技术支持</h4>
+          <p>技术热线: 182-9685-8430</p>
+          <p>医生支持邮箱: 3442313759@qq.com</p>
+        </div>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -125,9 +144,6 @@ import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '../stores/user'
 import { doctorLogin, patientLogin } from '../api/auth'
 import { ElMessage } from 'element-plus'
-import {
-  Monitor, ArrowDown, User, Lock, WarningFilled
-} from '@element-plus/icons-vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -135,33 +151,19 @@ const userStore = useUserStore()
 const currentYear = new Date().getFullYear()
 
 const formRef = ref(null)
-const role = computed(() => route.query.role || 'patient')
+const role = computed(() => route.query.role === 'doctor' ? 'doctor' : 'patient')
 const loading = ref(false)
 const errorMsg = ref('')
+const helpVisible = ref(false)
+const helpType = ref('patient')
 const form = ref({
   username: '',
   password: ''
 })
 
-const validateUsername = (_rule, value, callback) => {
-  if (!value) {
-    callback(new Error('请输入账号'))
-  } else {
-    callback()
-  }
-}
-
-const validatePassword = (_rule, value, callback) => {
-  if (!value) {
-    callback(new Error('请输入密码'))
-  } else {
-    callback()
-  }
-}
-
 const rules = {
-  username: [{ required: true, validator: validateUsername, trigger: 'blur' }],
-  password: [{ required: true, validator: validatePassword, trigger: 'blur' }]
+  username: [{ required: true, message: '请输入账号', trigger: 'blur' }],
+  password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
 }
 
 const getLoginInfo = async () => {
@@ -177,19 +179,18 @@ const getLoginInfo = async () => {
       password: form.value.password,
       role: role.value
     })
-    loading.value = false
 
     if (res.success) {
       userStore.setUser(res.payload.user, role.value)
       ElMessage.success('登录成功')
-      const targetPath = role.value === 'doctor' ? '/doctor/treatment' : '/patient/appointments'
-      router.push(targetPath)
+      router.push(role.value === 'doctor' ? '/doctor/treatment' : '/patient/appointments')
     } else {
-      errorMsg.value = res.message || '登录失败，请检查账号和密码'
+      errorMsg.value = res.message || '账号或密码错误！'
     }
   } catch (_err) {
-    loading.value = false
     errorMsg.value = '网络连接异常，请稍后重试'
+  } finally {
+    loading.value = false
   }
 }
 
@@ -198,158 +199,9 @@ const jumpRegisterPage = () => {
 }
 
 const jumpEntry = () => router.push('/')
+
+const openHelp = (type) => {
+  helpType.value = type
+  helpVisible.value = true
+}
 </script>
-
-<style scoped>
-/* ========== Global ========== */
-.login-page {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  font-family: 'Helvetica Neue', Helvetica, 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif;
-  color: #333;
-  background: #f5f7fa;
-}
-
-/* ========== Header ========== */
-.site-header {
-  background: #fff;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
-  position: sticky;
-  top: 0;
-  z-index: 100;
-}
-.header-inner {
-  max-width: 1200px;
-  margin: 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 24px;
-  height: 64px;
-}
-.logo {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-  color: #409EFF;
-}
-.logo-text {
-  font-size: 20px;
-  font-weight: 700;
-  color: #303133;
-}
-.main-nav {
-  display: flex;
-  align-items: center;
-  gap: 32px;
-}
-.nav-item {
-  font-size: 15px;
-  color: #606266;
-  cursor: pointer;
-  transition: color 0.2s;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.nav-item:hover {
-  color: #409EFF;
-}
-.dropdown-trigger {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-/* ========== Login Body ========== */
-.login-body {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 60px 24px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-}
-.login-card {
-  width: 420px;
-}
-.login-title {
-  text-align: center;
-  margin: 0;
-  font-size: 24px;
-  color: #303133;
-}
-.error-msg {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: #f56c6c;
-  font-size: 13px;
-  padding: 8px 12px;
-  background: #fef0f0;
-  border-radius: 4px;
-  margin-bottom: 18px;
-}
-.login-links {
-  display: flex;
-  justify-content: space-between;
-  padding: 0 4px;
-}
-
-/* ========== Footer ========== */
-.site-footer {
-  background: #2c3e50;
-  color: #b0bec5;
-}
-.footer-inner {
-  max-width: 1200px;
-  margin: 0 auto;
-  display: flex;
-  gap: 40px;
-  padding: 48px 24px 32px;
-}
-.footer-col {
-  flex: 1;
-  min-width: 200px;
-}
-.footer-col h4 {
-  color: #fff;
-  font-size: 16px;
-  margin-bottom: 16px;
-}
-.footer-col p {
-  font-size: 13px;
-  line-height: 1.8;
-}
-.footer-col ul {
-  list-style: none;
-  padding: 0;
-}
-.footer-col ul li {
-  font-size: 13px;
-  line-height: 2;
-}
-.footer-col ul li a {
-  color: #b0bec5;
-  text-decoration: none;
-}
-.footer-col ul li a:hover {
-  color: #409EFF;
-}
-.footer-bottom {
-  border-top: 1px solid rgba(255,255,255,0.1);
-  text-align: center;
-  padding: 16px 24px;
-  font-size: 12px;
-  color: #78909c;
-}
-
-@media (max-width: 768px) {
-  .footer-inner {
-    flex-direction: column;
-    gap: 24px;
-  }
-}
-</style>

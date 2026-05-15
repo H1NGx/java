@@ -1,9 +1,13 @@
 package com.emr.domain.interfaces;
 
 /**
- * 结果页面接口 (文档 接口图 ResultPage)
- * 需要显示结果的页面实现ShowResult方法
+ * 兼容旧代码的结果页面接口；语义与 UML 中 ResultShowInterface 一致。
  */
-public interface ResultPage {
+public interface ResultPage extends ResultShowInterface {
     void showResult(boolean success, String message);
+
+    @Override
+    default void showResult(String message) {
+        showResult(true, message);
+    }
 }

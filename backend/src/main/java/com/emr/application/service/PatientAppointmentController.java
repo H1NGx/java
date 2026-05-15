@@ -1,17 +1,22 @@
 package com.emr.application.service;
 
-import com.emr.domain.entity.*;
-import com.emr.infrastructure.mapper.*;
-import com.emr.application.dto.*;
+import com.emr.application.dto.ActionResult;
+import com.emr.domain.entity.Appointment;
+import com.emr.domain.entity.Department;
+import com.emr.domain.entity.Doctor;
+import com.emr.infrastructure.mapper.AppointmentMapper;
+import com.emr.infrastructure.mapper.DepartmentMapper;
+import com.emr.infrastructure.mapper.DoctorMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.List;
+import java.util.Map;
 
 /**
- * 病人预约控制类 (文档 图33 预约, 图34 取消预约, 图44)
+ * 病人预约控制类 (任务书预约/取消预约顺序图与活动图)
  * 方法: getDepartmentList, getDoctorsByDeptId, getAppointmentByPatientId,
  *       createAppointment, cancelAppointmentById, updateStatus
  */
@@ -19,29 +24,35 @@ import java.util.*;
 @RequiredArgsConstructor
 public class PatientAppointmentController {
 
+    private static final int DOCTOR_DAILY_LIMIT = 2;
+
     private final DepartmentMapper departmentMapper;
     private final DoctorMapper doctorMapper;
     private final AppointmentMapper appointmentMapper;
 
-    /**
-     * 图33: ShowPage → getDepartmentList → getDoctorsByDeptId → PassFilterCriteria
-     *       → getAppointmentByDoctorIdAndDate → SubmitAppointmentRequest
-     *       → CheckAppointmentState → createAppointment
-     */
     @Transactional
     public ActionResult createAppointment(Long patientId, Long doctorId, Long departmentId,
                                            LocalDateTime appointmentDate) {
-        // Check duplicate (图33: CheckAppointmentState)
-        String dateStr = appointmentDate.toLocalDate().toString();
-        List<Appointment> existing = appointmentMapper.getAppointmentByDoctorIdAndDate(doctorId, dateStr);
-        for (Appointment a : existing) {
-            if (a.getPatientId().equals(patientId)) {
-                return ActionResult.fail("您已预约过该医生的此日期");
-            }
+        if (patientId == null || doctorId == null || departmentId == null || appointmentDate == null) {
+            return ActionResult.fail("预约信息不完整");
+        }
+        if (appointmentDate.isBefore(LocalDateTime.now())) {
+            return ActionResult.fail("不能预约过去的时间");
         }
 
-        // Check doctor capacity (max 2 per day)
-        if (existing.size() >= 2) {
+        Department department = departmentMapper.selectById(departmentId);
+        if (department == null) return ActionResult.fail("科室不存在");
+        Doctor doctor = doctorMapper.selectById(doctorId);
+        if (doctor == null) return ActionResult.fail("医生不存在");
+        if (!departmentId.equals(doctor.getDepartmentId())) {
+            return ActionResult.fail("所选医生不属于该科室");
+        }
+
+        String dateStr = appointmentDate.toLocalDate().toString();
+        if (appointmentMapper.countPatientDoctorSameDay(doctorId, patientId, dateStr) > 0) {
+            return ActionResult.fail("您已预约过该医生的此日期");
+        }
+        if (appointmentMapper.countDoctorDailyAppointments(doctorId, dateStr) >= DOCTOR_DAILY_LIMIT) {
             return ActionResult.fail("该医生该日预约已满");
         }
 
@@ -56,17 +67,16 @@ public class PatientAppointmentController {
         return ActionResult.ok("预约成功", Map.of("appointmentId", appointment.getAppointmentId()));
     }
 
-    /**
-     * 图34: getAppointmentByPatientId → TransmitCancellationRequest → getAppointmentById
-     *       → CheckTreatmentState → updateStatus("已取消")
-     */
     @Transactional
     public ActionResult cancelAppointmentById(Long appointmentId, Long patientId) {
         Appointment appointment = appointmentMapper.selectById(appointmentId);
         if (appointment == null) return ActionResult.fail("预约不存在");
         if (!appointment.getPatientId().equals(patientId)) return ActionResult.fail("无权取消此预约");
-        if ("已完成".equals(appointment.getStatus()) || "已取消".equals(appointment.getStatus())) {
-            return ActionResult.fail("该预约无法取消");
+        if (!"待就诊".equals(appointment.getStatus())) {
+            return ActionResult.fail("只有待就诊预约可以取消");
+        }
+        if (appointment.getAppointmentDate() != null && appointment.getAppointmentDate().isBefore(LocalDateTime.now())) {
+            return ActionResult.fail("已到或已过就诊时间，不能取消预约");
         }
 
         updateStatus(appointmentId, "已取消");

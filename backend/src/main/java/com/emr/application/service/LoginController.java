@@ -40,18 +40,22 @@ public class LoginController {
             DoctorAccount account = doctorAccountMapper.getByDoctorId(userId);
             if (account == null) return ActionResult.fail("用户不存在");
             if (!account.verifyPassword(dto.getPassword())) return ActionResult.fail("密码错误");
+            Doctor doctor = doctorMapper.getByDoctorId(userId);
+            if (doctor == null) return ActionResult.fail("医生基础信息不存在");
             account.updateLoginStatus("已登录");
             doctorAccountMapper.updateLoginStatus(userId, "已登录");
-            Doctor doctor = doctorMapper.getByDoctorId(userId);
             return ActionResult.ok("登录成功", Map.of("user", doctor, "role", "doctor"));
-        } else {
+        } else if ("patient".equals(dto.getRole())) {
             PatientAccount account = patientAccountMapper.getByPatientId(userId);
             if (account == null) return ActionResult.fail("用户不存在");
             if (!account.verifyPassword(dto.getPassword())) return ActionResult.fail("密码错误");
+            Patient patient = patientMapper.getByPatientId(userId);
+            if (patient == null) return ActionResult.fail("患者基础信息不存在");
             account.updateLoginStatus("已登录");
             patientAccountMapper.updateLoginStatus(userId, "已登录");
-            Patient patient = patientMapper.getByPatientId(userId);
             return ActionResult.ok("登录成功", Map.of("user", patient, "role", "patient"));
+        } else {
+            return ActionResult.fail("用户角色不正确");
         }
     }
 

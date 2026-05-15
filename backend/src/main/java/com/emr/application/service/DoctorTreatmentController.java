@@ -1,17 +1,35 @@
 package com.emr.application.service;
 
-import com.emr.domain.entity.*;
-import com.emr.infrastructure.mapper.*;
-import com.emr.application.dto.*;
+import com.emr.application.dto.ActionResult;
+import com.emr.domain.entity.AdmissionRecord;
+import com.emr.domain.entity.Appointment;
+import com.emr.domain.entity.Doctor;
+import com.emr.domain.entity.Drug;
+import com.emr.domain.entity.MedicalRecord;
+import com.emr.domain.entity.MedicationOrder;
+import com.emr.domain.entity.OrderDetail;
+import com.emr.domain.entity.Patient;
+import com.emr.domain.entity.Ward;
+import com.emr.infrastructure.mapper.AdmissionRecordMapper;
+import com.emr.infrastructure.mapper.AppointmentMapper;
+import com.emr.infrastructure.mapper.DoctorMapper;
+import com.emr.infrastructure.mapper.DrugMapper;
+import com.emr.infrastructure.mapper.MedicalRecordMapper;
+import com.emr.infrastructure.mapper.MedicationOrderMapper;
+import com.emr.infrastructure.mapper.OrderDetailMapper;
+import com.emr.infrastructure.mapper.PatientMapper;
+import com.emr.infrastructure.mapper.WardMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.List;
+import java.util.Map;
 
 /**
- * 医生治疗控制类 (文档 图27 诊断, 图28 开药品订单, 图44)
+ * 医生治疗控制类 (任务书诊断/开药品订单/住院与出院相关顺序图)
  * 方法: updateAdmissionRecord, updateBedStatus, createMedicationOrder,
  *       checkMedicationStock, createMedicalRecord, changeMedicationStock,
  *       createOrderDetail, prescribeDrug
@@ -30,101 +48,162 @@ public class DoctorTreatmentController {
     private final DoctorMapper doctorMapper;
     private final PatientMapper patientMapper;
 
-    /**
-     * 图27: ShowPrescriptionWindow → ConveyInformation → createMedicalRecord → [createAdmissionRecord]
-     */
     @Transactional
     public ActionResult prescribeDrug(Long patientId, Long doctorId, Long appointmentId,
                                        String diagnosis, String treatmentPlan,
                                        String prescriptionContent, boolean needAdmission,
                                        Long wardId, String wardType) {
-        // 1. Create medical record (图27: createMedicalRecord)
-        MedicalRecord record = createMedicalRecord(patientId, doctorId, diagnosis,
-                treatmentPlan, prescriptionContent, null);
-        medicalRecordMapper.insert(record);
+        if (patientId == null || doctorId == null || appointmentId == null) {
+            return ActionResult.fail("诊疗信息不完整");
+        }
+        Patient patient = patientMapper.selectById(patientId);
+        if (patient == null) return ActionResult.fail("患者不存在");
+        Doctor doctor = doctorMapper.selectById(doctorId);
+        if (doctor == null) return ActionResult.fail("医生不存在");
+        Appointment appointment = appointmentMapper.selectById(appointmentId);
+        if (appointment == null) return ActionResult.fail("预约不存在");
+        if (!doctorId.equals(appointment.getDoctorId()) || !patientId.equals(appointment.getPatientId())) {
+            return ActionResult.fail("预约信息与当前医生/患者不匹配");
+        }
+        if ("已取消".equals(appointment.getStatus())) {
+            return ActionResult.fail("已取消的预约不能开具诊疗记录");
+        }
+        if (medicalRecordMapper.getRecordByAppointmentId(appointmentId) != null) {
+            return ActionResult.fail("该预约已开具诊疗记录");
+        }
+        if (isBlank(diagnosis)) return ActionResult.fail("诊断结果不能为空");
 
-        // 2. If admission needed (图27: createAdmissionRecord)
+        Long admissionId = null;
         if (needAdmission) {
+            if (wardId == null) return ActionResult.fail("请选择病房");
+            Ward ward = wardMapper.selectById(wardId);
+            if (ward == null) return ActionResult.fail("病房不存在");
+            if (ward.getAvailableBeds() == null || ward.getAvailableBeds() <= 0) {
+                return ActionResult.fail("所选病房暂无可用床位");
+            }
+
             AdmissionRecord admission = new AdmissionRecord();
             admission.setPatientId(patientId);
             admission.setWardId(wardId);
+            admission.setAppointmentId(appointmentId);
             admission.setAdmissionDate(LocalDateTime.now());
             admission.setAdmissionReason(diagnosis);
             admission.setStatus("住院中");
             admissionRecordMapper.insert(admission);
-
-            // Update medical record with admission id
-            record.setAdmissionId(admission.getAdmissionId());
-            medicalRecordMapper.updateById(record);
-
-            // Update bed status (图20: UpdateBedStatus)
-            updateBedStatus(wardId, true);
+            admissionId = admission.getAdmissionId();
+            updateBedStatus(wardId, false);
         }
 
-        // 3. Update appointment status
-        appointmentMapper.updateStatus(appointmentId, "已完成");
+        MedicalRecord record = createMedicalRecord(patientId, doctorId, appointmentId, diagnosis,
+                treatmentPlan, prescriptionContent, admissionId);
+        record.setStatus(needAdmission ? "住院中" : "已完成");
+        record.setEndAt(needAdmission ? null : LocalDateTime.now());
+        medicalRecordMapper.insert(record);
+
+        appointmentMapper.updateStatus(appointmentId, needAdmission ? "住院中" : "已完成");
 
         return ActionResult.ok("诊断提交成功", Map.of("recordId", record.getRecordId()));
     }
 
-    /**
-     * 图28: getMedicalRecordByPatientId → ShowPrescriptionWindow → ConveyInformation
-     *       → checkDrugStock → createMedicationOrder → createOrderDetail → updateDrugStock
-     */
     @Transactional
     public ActionResult createMedicationOrder(Long patientId, Long doctorId, Long pharmacyId,
                                                Long departmentId, List<Map<String, Object>> drugItems) {
-        // 1. Check drug stock (图28: checkDrugStock)
-        for (Map<String, Object> item : drugItems) {
-            Long drugId = Long.valueOf(item.get("drugId").toString());
-            Integer quantity = Integer.valueOf(item.get("quantity").toString());
-            Drug drug = drugMapper.selectById(drugId);
-            if (drug == null) return ActionResult.fail("药品不存在: " + drugId);
-            if (drug.getStock() < quantity) return ActionResult.fail("药品库存不足: " + drug.getName());
+        return createMedicationOrder(patientId, doctorId, pharmacyId, departmentId, null, null, drugItems);
+    }
+
+    @Transactional
+    public ActionResult createMedicationOrder(Long patientId, Long doctorId, Long pharmacyId,
+                                               Long departmentId, Long appointmentId, Long medicalRecordId,
+                                               List<Map<String, Object>> drugItems) {
+        if (patientId == null || doctorId == null || pharmacyId == null) {
+            return ActionResult.fail("药品订单信息不完整");
+        }
+        if (drugItems == null || drugItems.isEmpty()) {
+            return ActionResult.fail("请至少选择一种药品");
+        }
+        Patient patient = patientMapper.selectById(patientId);
+        if (patient == null) return ActionResult.fail("患者不存在");
+        Doctor doctor = doctorMapper.selectById(doctorId);
+        if (doctor == null) return ActionResult.fail("医生不存在");
+        if (departmentId == null) departmentId = doctor.getDepartmentId();
+
+        if (appointmentId != null) {
+            Appointment appointment = appointmentMapper.selectById(appointmentId);
+            if (appointment == null) return ActionResult.fail("预约不存在");
+            if (!doctorId.equals(appointment.getDoctorId()) || !patientId.equals(appointment.getPatientId())) {
+                return ActionResult.fail("药品订单与预约信息不匹配");
+            }
         }
 
-        // 2. Create medication order (图28: createMedicationOrder)
+        if (medicalRecordId == null && appointmentId != null) {
+            MedicalRecord recordByAppointment = medicalRecordMapper.getRecordByAppointmentId(appointmentId);
+            if (recordByAppointment != null) {
+                medicalRecordId = recordByAppointment.getRecordId();
+            }
+        }
+        if (medicalRecordId == null) {
+            MedicalRecord latestRecord = medicalRecordMapper.getLatestRecordByPatientAndDoctor(patientId, doctorId);
+            if (latestRecord != null) {
+                medicalRecordId = latestRecord.getRecordId();
+                if (appointmentId == null) appointmentId = latestRecord.getAppointmentId();
+            }
+        }
+        if (medicalRecordId == null) {
+            return ActionResult.fail("请先为该患者开具诊疗记录");
+        }
+
+        for (Map<String, Object> item : drugItems) {
+            Long drugId = parseLong(item.get("drugId"));
+            Integer quantity = parseInteger(item.get("quantity"));
+            if (drugId == null || quantity == null || quantity <= 0) {
+                return ActionResult.fail("药品和数量不能为空");
+            }
+            Drug drug = drugMapper.selectById(drugId);
+            if (drug == null) return ActionResult.fail("药品不存在: " + drugId);
+            if (drug.getStock() == null || drug.getStock() < quantity) {
+                return ActionResult.fail("药品库存不足: " + drug.getName());
+            }
+        }
+
         MedicationOrder order = new MedicationOrder();
         order.setPatientId(patientId);
         order.setDoctorId(doctorId);
         order.setPharmacyId(pharmacyId);
         order.setDepartmentId(departmentId);
+        order.setAppointmentId(appointmentId);
+        order.setMedicalRecordId(medicalRecordId);
         order.setOrderDate(LocalDateTime.now());
+        order.setOrderPrice(0.0);
         order.setTotalPrice(0.0);
         order.setStatus("待取药");
         order.setPickupStatus("未取药");
         medicationOrderMapper.insert(order);
 
-        // 3. Create order details & update drug stock (图28: createOrderDetail + updateDrugStock)
-        double totalPrice = 0.0;
+        BigDecimal totalPrice = BigDecimal.ZERO;
         for (Map<String, Object> item : drugItems) {
-            Long drugId = Long.valueOf(item.get("drugId").toString());
-            Integer quantity = Integer.valueOf(item.get("quantity").toString());
+            Long drugId = parseLong(item.get("drugId"));
+            Integer quantity = parseInteger(item.get("quantity"));
             Drug drug = drugMapper.selectById(drugId);
+            BigDecimal subtotal = drug.getPrice().multiply(BigDecimal.valueOf(quantity));
 
-            OrderDetail detail = new OrderDetail();
-            detail.setOrderId(order.getOrderId());
-            detail.setMedicationId(drugId);
-            detail.setQuantity(quantity);
-            detail.setSubtotal(drug.getPrice().multiply(java.math.BigDecimal.valueOf(quantity)));
+            OrderDetail detail = createOrderDetail(order.getOrderId(), drugId, quantity, drug.getPrice().doubleValue());
+            detail.setSubtotal(subtotal);
             orderDetailMapper.insert(detail);
 
-            totalPrice += drug.getPrice().doubleValue() * quantity;
-            changeMedicationStock(drugId, quantity); // deduct stock
+            int changed = changeMedicationStock(drugId, quantity);
+            if (changed <= 0) {
+                throw new IllegalStateException("药品库存扣减失败: " + drug.getName());
+            }
+            totalPrice = totalPrice.add(subtotal);
         }
 
-        // Update total price
-        order.setTotalPrice(totalPrice);
+        order.setOrderPrice(totalPrice.doubleValue());
+        order.setTotalPrice(totalPrice.doubleValue());
         medicationOrderMapper.updateById(order);
 
         return ActionResult.ok("药品订单创建成功", Map.of("orderId", order.getOrderId()));
     }
 
-    // === 文档规定的独立方法 (图44 边界类图) ===
-
-    /**
-     * 图20: UpdateAdmissionRecord(admissionRecordId, dischargeDate, status="已出院")
-     */
     public AdmissionRecord updateAdmissionRecord(Long admissionRecordId, LocalDateTime dischargeDate, String status) {
         AdmissionRecord record = admissionRecordMapper.selectById(admissionRecordId);
         if (record != null) {
@@ -135,10 +214,8 @@ public class DoctorTreatmentController {
         return record;
     }
 
-    /**
-     * 图20: UpdateBedStatus(wardId, availableBeds + 1)
-     */
     public void updateBedStatus(Long wardId, boolean release) {
+        if (wardId == null) return;
         if (release) {
             wardMapper.releaseBed(wardId);
         } else {
@@ -146,23 +223,24 @@ public class DoctorTreatmentController {
         }
     }
 
-    /**
-     * 图28: checkDrugStock(drugId, quantity)
-     */
     public boolean checkMedicationStock(Long drugId, Integer quantity) {
         Drug drug = drugMapper.selectById(drugId);
-        return drug != null && drug.getStock() >= quantity;
+        return drug != null && drug.getStock() != null && drug.getStock() >= quantity;
     }
 
-    /**
-     * 图27: createMedicalRecord(patientId, appointmentId, diagnosis, treatmentPlan, prescriptionContent)
-     */
     public MedicalRecord createMedicalRecord(Long patientId, Long doctorId, String diagnosis,
+                                              String treatmentPlan, String prescriptionContent,
+                                              Long admissionId) {
+        return createMedicalRecord(patientId, doctorId, null, diagnosis, treatmentPlan, prescriptionContent, admissionId);
+    }
+
+    public MedicalRecord createMedicalRecord(Long patientId, Long doctorId, Long appointmentId, String diagnosis,
                                               String treatmentPlan, String prescriptionContent,
                                               Long admissionId) {
         MedicalRecord record = new MedicalRecord();
         record.setPatientId(patientId);
         record.setDoctorId(doctorId);
+        record.setAppointmentId(appointmentId);
         record.setRecordDate(LocalDateTime.now());
         record.setDiagnosis(diagnosis);
         record.setTreatmentPlan(treatmentPlan);
@@ -171,22 +249,34 @@ public class DoctorTreatmentController {
         return record;
     }
 
-    /**
-     * 图28: changeMedicationStock (updateDrugStock)
-     */
-    public void changeMedicationStock(Long drugId, Integer quantity) {
-        drugMapper.deductStock(drugId, quantity);
+    public int changeMedicationStock(Long drugId, Integer quantity) {
+        return drugMapper.deductStock(drugId, quantity);
     }
 
-    /**
-     * 图28: createOrderDetail(orderId, drugId, quantity, unitPrice)
-     */
     public OrderDetail createOrderDetail(Long orderId, Long drugId, Integer quantity, Double unitPrice) {
         OrderDetail detail = new OrderDetail();
         detail.setOrderId(orderId);
         detail.setMedicationId(drugId);
         detail.setQuantity(quantity);
-        detail.setSubtotal(java.math.BigDecimal.valueOf(unitPrice * quantity));
+        detail.setSubtotal(BigDecimal.valueOf(unitPrice).multiply(BigDecimal.valueOf(quantity)));
         return detail;
+    }
+
+    private Long parseLong(Object value) {
+        if (value == null) return null;
+        if (value instanceof Number number) return number.longValue();
+        String text = value.toString().trim();
+        return text.isEmpty() ? null : Long.valueOf(text);
+    }
+
+    private Integer parseInteger(Object value) {
+        if (value == null) return null;
+        if (value instanceof Number number) return number.intValue();
+        String text = value.toString().trim();
+        return text.isEmpty() ? null : Integer.valueOf(text);
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
     }
 }

@@ -12,18 +12,46 @@ import java.util.List;
 @Mapper
 public interface AppointmentMapper extends BaseMapper<Appointment> {
 
-    @Select("SELECT a.*, d.name AS doctor_name, dept.name AS department_name FROM appointments a " +
+    @Select("SELECT a.*, d.name AS doctor_name, dept.name AS department_name " +
+            "FROM appointments a " +
             "LEFT JOIN doctors d ON a.doctor_id = d.doctor_id " +
             "LEFT JOIN department dept ON a.department_id = dept.department_id " +
             "WHERE a.patient_id = #{patientId} ORDER BY a.appointment_date DESC")
     List<Appointment> getAppointmentByPatientId(@Param("patientId") Long patientId);
 
-    @Select("SELECT a.*, d.name AS doctor_name FROM appointments a " +
-            "LEFT JOIN doctors d ON a.doctor_id = d.doctor_id " +
-            "WHERE a.doctor_id = #{doctorId} AND DATE(a.appointment_date) = #{date} " +
+    @Select("SELECT a.*, p.name AS patient_name, p.gender AS patient_gender, " +
+            "p.age AS patient_age, p.contact AS patient_contact, dept.name AS department_name " +
+            "FROM appointments a " +
+            "LEFT JOIN patients p ON a.patient_id = p.patient_id " +
+            "LEFT JOIN department dept ON a.department_id = dept.department_id " +
+            "WHERE a.doctor_id = #{doctorId} " +
+            "AND (#{date} IS NULL OR DATE(a.appointment_date) = #{date}) " +
+            "AND a.status <> '已取消' " +
             "ORDER BY a.appointment_date")
     List<Appointment> getAppointmentByDoctorIdAndDate(@Param("doctorId") Long doctorId,
                                                         @Param("date") String date);
+
+    @Select("SELECT a.*, p.name AS patient_name, p.gender AS patient_gender, " +
+            "p.age AS patient_age, p.contact AS patient_contact, dept.name AS department_name " +
+            "FROM appointments a " +
+            "LEFT JOIN patients p ON a.patient_id = p.patient_id " +
+            "LEFT JOIN department dept ON a.department_id = dept.department_id " +
+            "WHERE a.doctor_id = #{doctorId} AND a.status <> '已取消' " +
+            "ORDER BY a.appointment_date DESC")
+    List<Appointment> getAppointmentByDoctorId(@Param("doctorId") Long doctorId);
+
+    @Select("SELECT COUNT(1) FROM appointments " +
+            "WHERE doctor_id = #{doctorId} AND DATE(appointment_date) = #{date} " +
+            "AND status <> '已取消'")
+    int countDoctorDailyAppointments(@Param("doctorId") Long doctorId,
+                                     @Param("date") String date);
+
+    @Select("SELECT COUNT(1) FROM appointments " +
+            "WHERE doctor_id = #{doctorId} AND patient_id = #{patientId} " +
+            "AND DATE(appointment_date) = #{date} AND status <> '已取消'")
+    int countPatientDoctorSameDay(@Param("doctorId") Long doctorId,
+                                  @Param("patientId") Long patientId,
+                                  @Param("date") String date);
 
     @Update("UPDATE appointments SET status = #{status} WHERE appointment_id = #{appointmentId}")
     void updateStatus(@Param("appointmentId") Long appointmentId, @Param("status") String status);

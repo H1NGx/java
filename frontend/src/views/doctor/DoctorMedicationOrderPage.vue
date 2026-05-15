@@ -1,7 +1,7 @@
 <template>
-  <el-container class="page-container">
+  <el-container class="page-container doctor-dashboard">
     <el-header style="padding:0;height:auto">
-      <el-menu mode="horizontal" :default-active="activeMenu" router>
+      <el-menu mode="vertical" :default-active="activeMenu" router>
         <el-menu-item index="/">首页</el-menu-item>
         <el-menu-item index="/doctor/treatment">就诊安排</el-menu-item>
         <el-menu-item index="/doctor/prescriptions">处方管理</el-menu-item>
@@ -47,7 +47,7 @@
               订单详情
             </el-button>
             <el-button
-              v-if="row.status !== '已完成'"
+              v-if="row.status === '待取药' && (row.pickupStatus === '未取药' || row.pickupStatus === '待取药' || !row.pickupStatus)"
               size="small"
               type="danger"
               @click="cancelOrder(row)"

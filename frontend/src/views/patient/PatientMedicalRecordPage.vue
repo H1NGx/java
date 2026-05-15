@@ -1,7 +1,7 @@
 <template>
-  <el-container class="page-container">
+  <el-container class="page-container patient-dashboard">
     <el-header style="padding:0;height:auto">
-      <el-menu mode="horizontal" :default-active="activeMenu" router>
+      <el-menu mode="vertical" :default-active="activeMenu" router>
         <el-menu-item index="/">首页</el-menu-item>
         <el-menu-item index="/patient/appointments">预约管理</el-menu-item>
         <el-menu-item index="/patient/records">医疗记录</el-menu-item>
@@ -80,14 +80,14 @@ import { ElMessage } from 'element-plus'
 const router = useRouter()
 const activeMenu = ref('/patient/records')
 const records = ref([])
-const filterDate = ref('')
+const filterDate = ref(null)
 const dialogVisible = ref(false)
 const currentRecord = ref(null)
 const medications = ref([])
 
 const loadRecords = async () => {
   try {
-    const res = await patientApi.getPatientMedicalRecords(filterDate.value)
+    const res = await patientApi.getPatientMedicalRecords(filterDate.value || undefined)
     if (res && res.success) {
       records.value = res?.payload?.records || []
     } else {

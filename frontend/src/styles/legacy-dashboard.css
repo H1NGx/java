@@ -1,0 +1,169 @@
+body {
+  margin: 0;
+  background: #f5f7fa;
+  color: #333;
+  font-family: "Segoe UI", "Microsoft YaHei", Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.page-container {
+  min-height: 100vh;
+  background: #f5f7fa;
+}
+
+.page-container > .el-header {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 250px !important;
+  height: 100vh !important;
+  padding: 0 !important;
+  background: linear-gradient(135deg, #1a5fb4, #3584e4);
+  box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1);
+  z-index: 1000;
+}
+
+.page-container > .el-header .el-menu {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border: 0;
+  background: transparent;
+}
+
+.page-container > .el-header .el-menu--horizontal {
+  border-bottom: 0;
+}
+
+.page-container > .el-header .el-menu-item {
+  width: 250px;
+  height: 80px;
+  line-height: 80px;
+  padding-left: 88px !important;
+  color: #fff;
+  border-bottom: 0 !important;
+  font-size: 20px;
+  background-color: transparent;
+  background-repeat: no-repeat;
+  background-position: 32px center;
+  background-size: 30px;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.page-container > .el-header .el-menu-item:first-child {
+  height: 60px;
+  line-height: 60px;
+  padding-left: 86px !important;
+  background-image: url("/legacy/img/home.png");
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+
+.page-container > .el-header .el-menu-item:nth-child(2) {
+  background-image: url("/legacy/img/appointment.png");
+}
+
+.page-container > .el-header .el-menu-item:nth-child(3) {
+  background-image: url("/legacy/img/prescription.png");
+}
+
+.page-container > .el-header .el-menu-item:nth-child(4) {
+  background-image: url("/legacy/img/medicine.png");
+}
+
+.page-container > .el-header .el-menu-item:nth-child(5) {
+  background-image: url("/legacy/img/profile.png");
+}
+
+.page-container.doctor-dashboard > .el-header .el-menu-item:nth-child(2) {
+  background-image: url("/legacy/img/schedule.png");
+}
+
+.page-container > .el-header .el-menu-item:hover,
+.page-container > .el-header .el-menu-item.is-active {
+  color: #fff !important;
+  background-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+.page-container > .el-main {
+  min-height: 100vh;
+  margin-left: 250px;
+  padding: 20px 20px 0;
+  background: #f5f7fa;
+}
+
+.page-container > .el-main::before {
+  content: "电子医疗系统";
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 60px;
+  margin-bottom: 20px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #1a5fb4, #3584e4);
+  color: #fff;
+  font-size: 20px;
+  font-weight: 600;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+}
+
+.page-container h3 {
+  margin: 0 0 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e2e8f0;
+  color: #1a5fb4;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.page-container h4 {
+  color: #1a5fb4;
+}
+
+.page-container .el-card,
+.page-container .el-table,
+.page-container .el-form {
+  border-radius: 8px;
+}
+
+.page-container .el-card {
+  box-shadow: 0 2px 15px rgba(0, 0, 0, 0.05);
+}
+
+.page-container .el-table {
+  --el-table-header-bg-color: #f8fafc;
+  --el-table-header-text-color: #64748b;
+  --el-table-row-hover-bg-color: #f8fafc;
+}
+
+.page-container .el-button--primary {
+  --el-button-bg-color: #1a5fb4;
+  --el-button-border-color: #1a5fb4;
+  --el-button-hover-bg-color: #3584e4;
+  --el-button-hover-border-color: #3584e4;
+}
+
+@media (max-width: 768px) {
+  .page-container > .el-header {
+    position: relative;
+    width: 100% !important;
+    height: auto !important;
+  }
+
+  .page-container > .el-header .el-menu {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .page-container > .el-header .el-menu-item {
+    width: 50%;
+    height: 56px;
+    line-height: 56px;
+    font-size: 15px;
+    padding-left: 56px !important;
+    background-position: 20px center;
+    background-size: 22px;
+  }
+
+  .page-container > .el-main {
+    margin-left: 0;
+    padding: 15px;
+  }
+}

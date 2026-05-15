@@ -1,16 +1,36 @@
 package com.emr.presentation.controller;
 
-import com.emr.application.dto.*;
-import com.emr.application.service.*;
-import com.emr.domain.entity.*;
-import com.emr.infrastructure.mapper.*;
+import com.emr.application.dto.ActionResult;
+import com.emr.application.service.PatientAppointmentController;
+import com.emr.application.service.PatientInfoController;
+import com.emr.application.service.PatientOrderController;
+import com.emr.application.service.PatientRecordController;
+import com.emr.domain.entity.Appointment;
+import com.emr.domain.entity.MedicalRecord;
+import com.emr.domain.entity.MedicationOrder;
+import com.emr.domain.entity.OrderDetail;
+import com.emr.domain.entity.Patient;
+import com.emr.domain.entity.Ward;
+import com.emr.infrastructure.mapper.OrderDetailMapper;
+import com.emr.infrastructure.mapper.PatientMapper;
+import com.emr.infrastructure.mapper.WardMapper;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.*;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 @RestController
 @RequestMapping("/api/patient")
@@ -20,91 +40,84 @@ public class PatientController {
     private final PatientAppointmentController appointmentController;
     private final PatientOrderController orderController;
     private final PatientInfoController infoController;
+    private final PatientRecordController recordController;
     private final PatientMapper patientMapper;
-    private final AppointmentMapper appointmentMapper;
-    private final MedicalRecordMapper medicalRecordMapper;
-    private final MedicationOrderMapper medicationOrderMapper;
     private final OrderDetailMapper orderDetailMapper;
-    private final AdmissionRecordMapper admissionRecordMapper;
     private final WardMapper wardMapper;
 
     private Long getPatientId(HttpSession session) {
         return (Long) session.getAttribute("userId");
     }
 
-    // === 图33/34 病人预约管理 ===
     @GetMapping("/appointments")
     public ActionResult getAppointments(HttpSession session) {
         Long patientId = getPatientId(session);
-        // 图34: getAppointmentByPatientId
         List<Appointment> appointments = appointmentController.getAppointmentByPatientId(patientId);
         return ActionResult.ok("ok", Map.of("appointments", appointments));
     }
 
     @PostMapping("/appointments")
     public ActionResult createAppointment(@RequestBody Map<String, Object> body, HttpSession session) {
-        // 图33: createAppointment
         Long patientId = getPatientId(session);
-        Long doctorId = Long.valueOf(body.get("doctorId").toString());
-        Long departmentId = Long.valueOf(body.get("departmentId").toString());
-        String dateStr = (String) body.get("appointmentDate");
-        LocalDateTime appointmentDate = LocalDateTime.parse(dateStr,
-                DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
-
+        Long doctorId = parseLong(body.get("doctorId"));
+        Long departmentId = parseLong(body.get("departmentId"));
+        LocalDateTime appointmentDate = parseDateTime(body.get("appointmentDate"));
         return appointmentController.createAppointment(patientId, doctorId, departmentId, appointmentDate);
     }
 
     @PutMapping("/appointments/{id}/cancel")
     public ActionResult cancelAppointment(@PathVariable Long id, HttpSession session) {
-        // 图34: cancelAppointmentById
         Long patientId = getPatientId(session);
         return appointmentController.cancelAppointmentById(id, patientId);
     }
 
-    // === 图24 病人查看医疗记录 ===
     @GetMapping("/medical-records")
     public ActionResult getMedicalRecords(@RequestParam(required = false) String date,
                                            HttpSession session) {
         Long patientId = getPatientId(session);
-        // 图24: getMedicalRecordByPatientId → getMedicalRecordByPatientIdAndDate
-        List<MedicalRecord> records = medicalRecordMapper.getRecordByPatientId(patientId);
+        List<MedicalRecord> records = recordController.getMedicalRecordByPatientIdAndDate(patientId, date);
         return ActionResult.ok("ok", Map.of("records", records));
     }
 
     @GetMapping("/medical-records/{id}")
     public ActionResult getMedicalRecordDetail(@PathVariable Long id, HttpSession session) {
-        // 图24: getMedicalRecordDetailById
-        MedicalRecord record = medicalRecordMapper.getMedicalRecordDetailById(id);
-        if (record == null) return ActionResult.fail("未找到医疗记录");
+        Long patientId = getPatientId(session);
+        MedicalRecord record = recordController.getMedicalRecordDetailById(id);
+        if (record == null || !Objects.equals(record.getPatientId(), patientId)) {
+            return ActionResult.fail("未找到医疗记录");
+        }
         return ActionResult.ok("ok", Map.of("record", record));
     }
 
-    // === 图23/30 病人药品订单 ===
     @GetMapping("/drug-orders")
     public ActionResult getDrugOrders(@RequestParam(required = false) String doctorName,
                                        HttpSession session) {
         Long patientId = getPatientId(session);
-        // 图23: getMedicationOrderByPatientId
         List<MedicationOrder> orders = orderController.getMedicationOrderByPatientId(patientId);
+        if (doctorName != null && !doctorName.trim().isEmpty()) {
+            String keyword = doctorName.trim();
+            orders = orders.stream()
+                    .filter(order -> order.getDoctorName() != null && order.getDoctorName().contains(keyword))
+                    .toList();
+        }
         return ActionResult.ok("ok", Map.of("orders", orders));
     }
 
     @GetMapping("/drug-orders/{id}")
     public ActionResult getDrugOrderDetail(@PathVariable Long id, HttpSession session) {
+        Long patientId = getPatientId(session);
         MedicationOrder order = orderController.getMedicationOrderDetailById(id);
-        if (order == null) return ActionResult.fail("未找到订单信息");
+        if (order == null || !Objects.equals(order.getPatientId(), patientId)) return ActionResult.fail("未找到订单信息");
         List<OrderDetail> details = orderDetailMapper.getDetailByOrderId(id);
         return ActionResult.ok("ok", Map.of("order", order, "details", details));
     }
 
     @PutMapping("/drug-orders/{id}/pickup")
     public ActionResult confirmPickup(@PathVariable Long id, HttpSession session) {
-        // 图30: SubmitRequest → updateStatus(orderId, "已完成")
         Long patientId = getPatientId(session);
         return orderController.updateStatus(id, "已完成", patientId);
     }
 
-    // === 图32 病人个人信息 ===
     @GetMapping("/profile")
     public ActionResult getProfile(HttpSession session) {
         Long patientId = getPatientId(session);
@@ -134,5 +147,22 @@ public class PatientController {
     @GetMapping("/wards")
     public List<Ward> getWards() {
         return wardMapper.selectList(null);
+    }
+
+    private Long parseLong(Object value) {
+        if (value == null) return null;
+        if (value instanceof Number number) return number.longValue();
+        String text = value.toString().trim();
+        return text.isEmpty() ? null : Long.valueOf(text);
+    }
+
+    private LocalDateTime parseDateTime(Object value) {
+        if (value == null) return null;
+        String text = value.toString().trim();
+        if (text.isEmpty()) return null;
+        if (text.length() == 10) {
+            return LocalDateTime.parse(text + " 23:59:59", DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+        }
+        return LocalDateTime.parse(text, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
     }
 }

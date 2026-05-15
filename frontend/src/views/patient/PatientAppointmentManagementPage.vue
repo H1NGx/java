@@ -1,14 +1,16 @@
 <template>
-  <div style="padding:20px;min-height:100vh;background:#f5f7fa">
-    <div style="background:white;padding:15px;margin-bottom:20px;border-radius:4px">
-      <el-menu mode="horizontal" :default-active="activeMenu" router>
+  <el-container class="page-container patient-dashboard">
+    <el-header style="padding:0;height:auto">
+      <el-menu mode="vertical" :default-active="activeMenu" router>
         <el-menu-item index="/">首页</el-menu-item>
         <el-menu-item index="/patient/appointments">预约管理</el-menu-item>
         <el-menu-item index="/patient/records">医疗记录</el-menu-item>
         <el-menu-item index="/patient/drug-orders">药品管理</el-menu-item>
         <el-menu-item index="/patient/profile">个人信息</el-menu-item>
       </el-menu>
-    </div>
+    </el-header>
+
+    <el-main>
 
     <h3>预约挂号</h3>
 
@@ -59,7 +61,8 @@
         </template>
       </el-table-column>
     </el-table>
-  </div>
+    </el-main>
+  </el-container>
 </template>
 
 <script setup>
@@ -75,7 +78,7 @@ const appointments = ref([])
 const loading = ref(false)
 const selectedDept = ref(null)
 const selectedDoctor = ref(null)
-const appointmentDate = ref('')
+const appointmentDate = ref(null)
 
 const loadPage = async () => {
   loading.value = true
