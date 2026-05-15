@@ -47,6 +47,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -112,6 +113,47 @@ public class AdminController {
                     .or().like("contact", keyword));
         }
         return ActionResult.ok("ok", Map.of("departments", departmentMapper.selectList(wrapper)));
+    }
+
+    @GetMapping("/appointments")
+    public ActionResult getAppointments(@RequestParam(required = false) String q,
+                                        @RequestParam(required = false) String status,
+                                        @RequestParam(required = false) Long departmentId,
+                                        HttpSession session) {
+        ActionResult denied = requireAdmin(session);
+        if (denied != null) return denied;
+        QueryWrapper<Appointment> wrapper = new QueryWrapper<>();
+        if (!isBlank(status)) wrapper.eq("status", status);
+        if (departmentId != null) wrapper.eq("department_id", departmentId);
+        List<Appointment> appointments = appointmentMapper.selectList(wrapper);
+        attachAppointmentInfo(appointments);
+        String keyword = asString(q);
+        if (!isBlank(keyword)) {
+            appointments = appointments.stream()
+                    .filter(appointment -> containsKeyword(appointment.getPatientName(), keyword)
+                            || containsKeyword(appointment.getDoctorName(), keyword)
+                            || containsKeyword(appointment.getDepartmentName(), keyword)
+                            || containsKeyword(appointment.getDepartmentLocation(), keyword))
+                    .toList();
+        }
+        appointments = appointments.stream()
+                .sorted(Comparator.comparing(Appointment::getAppointmentDate,
+                        Comparator.nullsLast(Comparator.reverseOrder())))
+                .toList();
+        return ActionResult.ok("ok", Map.of("appointments", appointments));
+    }
+
+    @PutMapping("/appointments/{id}/cancel")
+    public ActionResult cancelAppointment(@PathVariable Long id, HttpSession session) {
+        ActionResult denied = requireAdmin(session);
+        if (denied != null) return denied;
+        Appointment appointment = appointmentMapper.selectById(id);
+        if (appointment == null) return ActionResult.fail("预约不存在");
+        if ("已完成".equals(appointment.getStatus()) || "已出院".equals(appointment.getStatus())) {
+            return ActionResult.fail("该预约已产生后续业务，不能取消");
+        }
+        appointmentMapper.updateStatus(id, "已取消");
+        return ActionResult.ok("预约已取消");
     }
 
     @PostMapping("/departments")
@@ -490,7 +532,7 @@ public class AdminController {
     }
 
     private ActionResult requireAdmin(HttpSession session) {
-        return "admin".equals(session.getAttribute("role")) ? null : ActionResult.fail("无管理员权限");
+        return session.getAttribute("adminUserId") != null ? null : ActionResult.fail("无管理员权限");
     }
 
     private Department buildDepartment(Map<String, Object> body) {
@@ -555,6 +597,21 @@ public class AdminController {
         doctors.forEach(doctor -> doctor.setDepartmentName(departmentNames.get(doctor.getDepartmentId())));
     }
 
+    private void attachAppointmentInfo(List<Appointment> appointments) {
+        Map<Long, String> departmentNames = departmentMapper.selectList(null).stream()
+                .collect(Collectors.toMap(Department::getDepartmentId, Department::getName, (left, right) -> left));
+        Map<Long, String> departmentLocations = departmentMapper.selectList(null).stream()
+                .collect(Collectors.toMap(Department::getDepartmentId, Department::getLocation, (left, right) -> left));
+        appointments.forEach(appointment -> {
+            Patient patient = patientMapper.selectById(appointment.getPatientId());
+            Doctor doctor = doctorMapper.selectById(appointment.getDoctorId());
+            appointment.setPatientName(patient == null ? null : patient.getName());
+            appointment.setDoctorName(doctor == null ? null : doctor.getName());
+            appointment.setDepartmentName(departmentNames.get(appointment.getDepartmentId()));
+            appointment.setDepartmentLocation(departmentLocations.get(appointment.getDepartmentId()));
+        });
+    }
+
     private void attachDoctorAccounts(List<Doctor> doctors) {
         doctors.forEach(doctor -> {
             DoctorAccount account = doctorAccountMapper.getByDoctorId(doctor.getDoctorId());
@@ -578,6 +635,9 @@ public class AdminController {
     }
 
     private ActionResult validateDoctor(Doctor doctor, Long currentDoctorId) {
+        if (isBlank(doctor.getIdCard())) {
+            return ActionResult.fail("医生身份证号不能为空");
+        }
         if (doctor.getDepartmentId() == null || departmentMapper.selectById(doctor.getDepartmentId()) == null) {
             return ActionResult.fail("请选择有效科室");
         }
@@ -593,6 +653,9 @@ public class AdminController {
     }
 
     private ActionResult validatePatient(Patient patient, Long currentPatientId) {
+        if (isBlank(patient.getIdCard())) {
+            return ActionResult.fail("患者身份证号不能为空");
+        }
         if (patient.getAge() != null && (patient.getAge() <= 0 || patient.getAge() > 150)) {
             return ActionResult.fail("患者年龄必须在1到150之间");
         }
@@ -694,5 +757,9 @@ public class AdminController {
 
     private boolean isBlank(String value) {
         return value == null || value.trim().isEmpty();
+    }
+
+    private boolean containsKeyword(String value, String keyword) {
+        return value != null && keyword != null && value.contains(keyword);
     }
 }

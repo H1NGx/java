@@ -28,7 +28,9 @@
         </div>
         <div class="admin-toolbar">
           <el-button :loading="refreshing" @click="loadAll">刷新</el-button>
-          <el-button type="primary" @click="openCreate">新增{{ activeConfig.title }}</el-button>
+          <el-button v-if="!activeConfig.readonly" type="primary" @click="openCreate">
+            新增{{ activeConfig.title }}
+          </el-button>
         </div>
       </div>
 
@@ -64,7 +66,23 @@
           @change="loadResource()"
         >
           <el-option
-            v-for="department in rows.departments"
+            v-for="department in departmentOptions"
+            :key="department.departmentId"
+            :label="department.name"
+            :value="department.departmentId"
+          />
+        </el-select>
+        <el-select
+          v-if="activeResource === 'appointments'"
+          v-model="filters.departmentId"
+          class="admin-filter-control"
+          placeholder="科室"
+          clearable
+          filterable
+          @change="loadResource()"
+        >
+          <el-option
+            v-for="department in departmentOptions"
             :key="department.departmentId"
             :label="department.name"
             :value="department.departmentId"
@@ -82,15 +100,18 @@
           <el-option label="女" value="女" />
         </el-select>
         <el-select
-          v-if="['doctors', 'patients'].includes(activeResource)"
-          v-model="filters.loginStatus"
+          v-if="activeResource === 'appointments'"
+          v-model="filters.status"
           class="admin-filter-control"
-          placeholder="账号状态"
+          placeholder="预约状态"
           clearable
           @change="loadResource()"
         >
-          <el-option label="已登录" value="已登录" />
-          <el-option label="未登录" value="未登录" />
+          <el-option label="待就诊" value="待就诊" />
+          <el-option label="已完成" value="已完成" />
+          <el-option label="已取消" value="已取消" />
+          <el-option label="住院中" value="住院中" />
+          <el-option label="已出院" value="已出院" />
         </el-select>
         <el-checkbox
           v-if="activeResource === 'drugs'"
@@ -112,7 +133,7 @@
 
       <el-table
         v-loading="loading"
-        :data="activeRows"
+        :data="pagedRows"
         border
         stripe
         class="admin-data-table"
@@ -127,21 +148,32 @@
           show-overflow-tooltip
         >
           <template #default="{ row }">
-            <el-tag v-if="column.type === 'loginStatus'" :type="row[column.prop] === '已登录' ? 'success' : 'info'">
-              {{ row[column.prop] || '未建账号' }}
-            </el-tag>
-            <el-tag v-else-if="column.type === 'stock'" :type="row.stock <= 80 ? 'warning' : 'success'">
+            <el-tag v-if="column.type === 'stock'" :type="row.stock <= 80 ? 'warning' : 'success'">
               {{ row.stock ?? 0 }}
             </el-tag>
             <el-tag v-else-if="column.type === 'beds'" :type="row.availableBeds > 0 ? 'success' : 'danger'">
               {{ row.availableBeds ?? 0 }}
             </el-tag>
+            <el-tag v-else-if="column.type === 'appointmentStatus'" :type="appointmentStatusType(row.status)">
+              {{ row.status || '-' }}
+            </el-tag>
+            <span v-else-if="column.type === 'datetime'">{{ formatDateTime(row[column.prop]) }}</span>
             <span v-else>{{ row[column.prop] ?? '-' }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" fixed="right" width="250">
+        <el-table-column label="操作" fixed="right" :width="activeResource === 'appointments' ? 150 : 250">
           <template #default="{ row }">
-            <div class="admin-row-actions">
+            <div v-if="activeResource === 'appointments'" class="admin-row-actions">
+              <el-button
+                size="small"
+                type="warning"
+                :disabled="!canCancelAppointment(row)"
+                @click="cancelAppointment(row)"
+              >
+                取消预约
+              </el-button>
+            </div>
+            <div v-else class="admin-row-actions">
               <el-button size="small" @click="openEdit(row)">编辑</el-button>
               <el-button
                 v-if="['doctors', 'patients'].includes(activeResource)"
@@ -156,6 +188,17 @@
           </template>
         </el-table-column>
       </el-table>
+
+      <div class="admin-pagination">
+        <el-pagination
+          v-model:current-page="pagination.currentPage"
+          v-model:page-size="pagination.pageSize"
+          :page-sizes="[8, 10, 15, 20]"
+          :total="activeRows.length"
+          layout="total, sizes, prev, pager, next, jumper"
+          background
+        />
+      </div>
     </section>
 
     <el-dialog
@@ -210,12 +253,13 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import LegacyAdminLayout from '../../components/LegacyAdminLayout.vue'
 import {
   createAdminResource,
+  cancelAdminAppointment,
   deleteAdminResource,
   getAdminSummary,
   listAdminResource,
@@ -242,6 +286,23 @@ const resourceConfigs = [
     ]
   },
   {
+    resource: 'appointments',
+    title: '预约',
+    payloadKey: 'appointments',
+    idKey: 'appointmentId',
+    readonly: true,
+    columns: [
+      { prop: 'appointmentId', label: '编号', width: 90 },
+      { prop: 'patientName', label: '患者姓名' },
+      { prop: 'doctorName', label: '医生姓名' },
+      { prop: 'departmentName', label: '科室' },
+      { prop: 'departmentLocation', label: '就诊地点', width: 160 },
+      { prop: 'appointmentDate', label: '预约时间', width: 170, type: 'datetime' },
+      { prop: 'status', label: '状态', width: 110, type: 'appointmentStatus' }
+    ],
+    fields: []
+  },
+  {
     resource: 'doctors',
     title: '医生',
     payloadKey: 'doctors',
@@ -254,8 +315,7 @@ const resourceConfigs = [
       { prop: 'gender', label: '性别', width: 90 },
       { prop: 'contact', label: '联系方式' },
       { prop: 'idCard', label: '身份证号', width: 180 },
-      { prop: 'username', label: '登录账号', width: 120 },
-      { prop: 'loginStatus', label: '账号状态', width: 110, type: 'loginStatus' }
+      { prop: 'username', label: '登录账号', width: 120 }
     ],
     fields: [
       { prop: 'name', label: '姓名', required: true },
@@ -263,7 +323,7 @@ const resourceConfigs = [
       { prop: 'age', label: '年龄', type: 'number', min: 0 },
       { prop: 'gender', label: '性别', type: 'select', options: ['男', '女'] },
       { prop: 'contact', label: '联系方式' },
-      { prop: 'idCard', label: '身份证号' },
+      { prop: 'idCard', label: '身份证号', required: true },
       { prop: 'username', label: '登录账号', createOnly: true },
       { prop: 'password', label: '初始密码', createOnly: true }
     ]
@@ -280,15 +340,14 @@ const resourceConfigs = [
       { prop: 'gender', label: '性别', width: 90 },
       { prop: 'contact', label: '联系方式' },
       { prop: 'idCard', label: '身份证号', width: 180 },
-      { prop: 'username', label: '登录账号', width: 120 },
-      { prop: 'loginStatus', label: '账号状态', width: 110, type: 'loginStatus' }
+      { prop: 'username', label: '登录账号', width: 120 }
     ],
     fields: [
       { prop: 'name', label: '姓名', required: true },
       { prop: 'age', label: '年龄', type: 'number', min: 0 },
       { prop: 'gender', label: '性别', type: 'select', options: ['男', '女'] },
       { prop: 'contact', label: '联系方式' },
-      { prop: 'idCard', label: '身份证号' },
+      { prop: 'idCard', label: '身份证号', required: true },
       { prop: 'username', label: '登录账号', createOnly: true },
       { prop: 'password', label: '初始密码', createOnly: true }
     ]
@@ -356,19 +415,25 @@ const activeResource = ref('departments')
 const summary = ref({})
 const rows = reactive({
   departments: [],
+  appointments: [],
   doctors: [],
   patients: [],
   drugs: [],
   wards: [],
   pharmacies: []
 })
+const departmentOptions = ref([])
 const filters = reactive({
   q: '',
   departmentId: null,
   gender: '',
-  loginStatus: '',
+  status: '',
   lowStock: false,
   availableOnly: false
+})
+const pagination = reactive({
+  currentPage: 1,
+  pageSize: 10
 })
 const form = reactive({})
 const dialogVisible = ref(false)
@@ -384,6 +449,10 @@ const currentAdminName = computed(() => {
 
 const activeConfig = computed(() => resourceConfigs.find(item => item.resource === activeResource.value))
 const activeRows = computed(() => rows[activeResource.value] || [])
+const pagedRows = computed(() => {
+  const start = (pagination.currentPage - 1) * pagination.pageSize
+  return activeRows.value.slice(start, start + pagination.pageSize)
+})
 const visibleFields = computed(() => activeConfig.value.fields.filter(field => !field.createOnly || dialogMode.value === 'create'))
 const dialogTitle = computed(() => `${dialogMode.value === 'create' ? '新增' : '编辑'}${activeConfig.value.title}`)
 const summaryCards = computed(() => [
@@ -402,7 +471,8 @@ const businessWarnings = computed(() => [
     title: '待就诊预约',
     text: `${summary.value.pendingAppointmentCount ?? 0} 条预约等待医生处理`,
     level: (summary.value.pendingAppointmentCount ?? 0) > 0 ? 'warning' : 'normal',
-    resource: 'doctors'
+    resource: 'appointments',
+    filter: { status: '待就诊' }
   },
   {
     key: 'lowStockDrugCount',
@@ -427,7 +497,13 @@ const loadSummary = async () => {
   if (res.success) summary.value = res.payload.summary || {}
 }
 
+const loadDepartmentOptions = async () => {
+  const res = await listAdminResource('departments')
+  if (res.success) departmentOptions.value = res.payload?.departments || []
+}
+
 const loadResource = async (resource = activeResource.value) => {
+  pagination.currentPage = 1
   loading.value = true
   try {
     const config = resourceConfigs.find(item => item.resource === resource)
@@ -446,6 +522,7 @@ const loadAll = async () => {
   refreshing.value = true
   try {
     await loadSummary()
+    await loadDepartmentOptions()
     await Promise.all(resourceConfigs.map(config => loadResource(config.resource)))
   } finally {
     refreshing.value = false
@@ -459,11 +536,13 @@ const buildQuery = (resource) => {
   if (resource === 'doctors') {
     if (filters.departmentId) query.departmentId = filters.departmentId
     if (filters.gender) query.gender = filters.gender
-    if (filters.loginStatus) query.loginStatus = filters.loginStatus
   }
   if (resource === 'patients') {
     if (filters.gender) query.gender = filters.gender
-    if (filters.loginStatus) query.loginStatus = filters.loginStatus
+  }
+  if (resource === 'appointments') {
+    if (filters.departmentId) query.departmentId = filters.departmentId
+    if (filters.status) query.status = filters.status
   }
   if (resource === 'drugs' && filters.lowStock) query.lowStock = true
   if (resource === 'wards' && filters.availableOnly) query.availableOnly = true
@@ -474,28 +553,32 @@ const resetFilters = async () => {
   filters.q = ''
   filters.departmentId = null
   filters.gender = ''
-  filters.loginStatus = ''
+  filters.status = ''
   filters.lowStock = false
   filters.availableOnly = false
+  pagination.currentPage = 1
   await loadResource()
 }
 
-const resetScopedFilters = () => {
+const clearFilters = () => {
+  filters.q = ''
   filters.departmentId = null
   filters.gender = ''
-  filters.loginStatus = ''
+  filters.status = ''
   filters.lowStock = false
   filters.availableOnly = false
+  pagination.currentPage = 1
 }
 
 const handleResourceChange = async (resource) => {
-  resetScopedFilters()
+  clearFilters()
+  if (resource !== 'departments') await loadDepartmentOptions()
   await loadResource(resource)
 }
 
 const jumpByWarning = async (item) => {
   activeResource.value = item.resource
-  await resetFilters()
+  clearFilters()
   if (item.filter) Object.assign(filters, item.filter)
   await loadResource(item.resource)
 }
@@ -596,17 +679,50 @@ const resetPassword = async (row) => {
   }
 }
 
+const canCancelAppointment = (row) => {
+  return row.status && !['已取消', '已完成', '已出院'].includes(row.status)
+}
+
+const cancelAppointment = async (row) => {
+  try {
+    await ElMessageBox.confirm('确定取消该预约吗？', '取消预约', {
+      confirmButtonText: '确认取消',
+      cancelButtonText: '返回',
+      type: 'warning'
+    })
+  } catch (_err) {
+    return
+  }
+  const res = await cancelAdminAppointment(row.appointmentId)
+  if (res.success) {
+    ElMessage.success(res.message || '预约已取消')
+    await loadResource('appointments')
+    await loadSummary()
+  } else {
+    ElMessage.error(res.message || '取消失败')
+  }
+}
+
+const appointmentStatusType = (status) => {
+  if (status === '待就诊') return 'warning'
+  if (status === '已取消') return 'info'
+  if (status === '住院中') return 'primary'
+  if (status === '已完成' || status === '已出院') return 'success'
+  return 'info'
+}
+
+const formatDateTime = (value) => {
+  if (!value) return '-'
+  return String(value).replace('T', ' ').slice(0, 16)
+}
+
 const getFieldOptions = (field) => {
   if (field.options) return field.options.map(value => ({ label: value, value }))
   if (field.optionsSource === 'departments') {
-    return rows.departments.map(item => ({ label: item.name, value: item.departmentId }))
+    return departmentOptions.value.map(item => ({ label: item.name, value: item.departmentId }))
   }
   return []
 }
-
-watch(activeResource, () => {
-  resetScopedFilters()
-})
 
 onMounted(loadAll)
 </script>

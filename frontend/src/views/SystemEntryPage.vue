@@ -55,24 +55,37 @@
       </section>
 
       <section v-else class="legacy-role-select">
+        <template v-if="roleStep === 'main'">
         <div class="legacy-role-card patient" @click="jumpLogin('patient')">
           <div class="legacy-role-card-content">
             <img src="/legacy/img/患者管理1.png" alt="患者入口">
             <span>患者入口</span>
           </div>
         </div>
+        <div class="legacy-role-card doctor" @click="roleStep = 'staff'">
+          <div class="legacy-role-card-content">
+            <img src="/legacy/img/医生1.png" alt="医护入口">
+            <span>医护入口</span>
+          </div>
+        </div>
+        </template>
+        <template v-else>
         <div class="legacy-role-card doctor" @click="jumpLogin('doctor')">
           <div class="legacy-role-card-content">
             <img src="/legacy/img/医生1.png" alt="医生入口">
-            <span>医生入口</span>
+            <span>医生登录</span>
           </div>
         </div>
         <div class="legacy-role-card admin" @click="jumpLogin('admin')">
           <div class="legacy-role-card-content">
             <img src="/legacy/img/个人.png" alt="管理员入口">
-            <span>管理员入口</span>
+            <span>管理员登录</span>
           </div>
         </div>
+        <div class="legacy-role-back">
+          <button type="button" @click="roleStep = 'main'">返回上一级</button>
+        </div>
+        </template>
       </section>
     </main>
 
@@ -170,6 +183,7 @@ import { useRouter } from 'vue-router'
 const router = useRouter()
 const currentYear = new Date().getFullYear()
 const showRoleSelect = ref(false)
+const roleStep = ref('main')
 const helpVisible = ref(false)
 const helpType = ref('patient')
 

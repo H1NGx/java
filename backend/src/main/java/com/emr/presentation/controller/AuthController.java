@@ -34,6 +34,7 @@ public class AuthController {
         if (result.isSuccess()) {
             session.setAttribute("userId", ((Doctor) result.getPayload().get("user")).getDoctorId());
             session.setAttribute("role", "doctor");
+            session.setAttribute("doctorUserId", ((Doctor) result.getPayload().get("user")).getDoctorId());
         }
         return result;
     }
@@ -45,6 +46,7 @@ public class AuthController {
         if (result.isSuccess()) {
             session.setAttribute("userId", ((Patient) result.getPayload().get("user")).getPatientId());
             session.setAttribute("role", "patient");
+            session.setAttribute("patientUserId", ((Patient) result.getPayload().get("user")).getPatientId());
         }
         return result;
     }
@@ -56,6 +58,7 @@ public class AuthController {
         if (result.isSuccess()) {
             session.setAttribute("userId", ((AdminAccount) result.getPayload().get("user")).getAccountId());
             session.setAttribute("role", "admin");
+            session.setAttribute("adminUserId", ((AdminAccount) result.getPayload().get("user")).getAccountId());
         }
         return result;
     }

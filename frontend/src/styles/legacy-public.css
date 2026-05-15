@@ -265,6 +265,25 @@
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
 }
 
+.legacy-role-back {
+  position: absolute;
+  right: 0;
+  bottom: -52px;
+  left: 0;
+  text-align: center;
+}
+
+.legacy-role-back button {
+  height: 38px;
+  padding: 0 22px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #1a5fb4;
+  font-size: 15px;
+  cursor: pointer;
+}
+
 .legacy-auth-main {
   display: flex;
   min-height: calc(100vh - 250px);

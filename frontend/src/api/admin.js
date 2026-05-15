@@ -6,3 +6,4 @@ export const createAdminResource = (resource, data) => api.post(`/admin/${resour
 export const updateAdminResource = (resource, id, data) => api.put(`/admin/${resource}/${id}`, data)
 export const deleteAdminResource = (resource, id) => api.delete(`/admin/${resource}/${id}`)
 export const resetAdminAccountPassword = (resource, id, data) => api.put(`/admin/${resource}/${id}/password`, data)
+export const cancelAdminAppointment = (id) => api.put(`/admin/appointments/${id}/cancel`)

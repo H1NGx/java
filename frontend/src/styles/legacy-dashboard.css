@@ -293,6 +293,12 @@ a {
   gap: 8px;
 }
 
+.legacy-workspace .admin-pagination {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 14px;
+}
+
 .legacy-workspace .admin-edit-form .el-select,
 .legacy-workspace .admin-edit-form .el-input,
 .legacy-workspace .admin-edit-form .el-input-number {
