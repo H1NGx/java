@@ -5,6 +5,659 @@ body {
   font-family: "Segoe UI", "Microsoft YaHei", Tahoma, Geneva, Verdana, sans-serif;
 }
 
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.legacy-workspace {
+  min-height: 100vh;
+  background: #f5f7fa;
+}
+
+.legacy-workspace .nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1000;
+  width: 250px;
+  height: 100vh;
+  overflow-y: auto;
+  background: linear-gradient(135deg, #1a5fb4, #3584e4);
+  box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1);
+}
+
+.legacy-workspace.patient-dashboard .nav {
+  background: linear-gradient(to bottom, #3a7bd5, #00d2ff);
+}
+
+.legacy-workspace .nav1 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 60px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.legacy-workspace .home {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 160px;
+  height: 40px;
+  padding-left: 20px;
+  border-radius: 5px;
+  background: url("/legacy/img/home.png") no-repeat 10px center / 27px;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 500;
+  transition: background-color 0.3s ease;
+}
+
+.legacy-workspace .home:hover,
+.legacy-workspace .nav2:hover,
+.legacy-workspace .nav2.active {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.legacy-workspace .nav2 {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 230px;
+  height: 80px;
+  padding-left: 20px;
+  transition: background-color 0.3s ease;
+}
+
+.legacy-workspace .n_logo {
+  display: flex;
+  align-items: center;
+  width: 160px;
+  height: 50px;
+  padding-left: 70px;
+  background-repeat: no-repeat;
+  background-position: 10px center;
+  background-size: 30px;
+  color: #fff;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.legacy-workspace #preserve {
+  background-image: url("/legacy/img/appointment.png");
+}
+
+.legacy-workspace #prescribe {
+  background-image: url("/legacy/img/prescription.png");
+}
+
+.legacy-workspace #medicine {
+  background-image: url("/legacy/img/medicine.png");
+}
+
+.legacy-workspace #information {
+  background-image: url("/legacy/img/profile.png");
+}
+
+.legacy-workspace #arrange {
+  background-image: url("/legacy/img/schedule.png");
+}
+
+.legacy-workspace.doctor-dashboard .nav {
+  background: linear-gradient(135deg, #1a5fb4, #3584e4);
+}
+
+.legacy-workspace .detail {
+  min-height: 100vh;
+  margin-left: 250px;
+  padding: 20px 20px 0;
+}
+
+.legacy-workspace .tit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 60px;
+  margin-bottom: 20px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #1a5fb4, #3584e4);
+  color: #fff;
+  font-size: 22px;
+  font-weight: 600;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+}
+
+.legacy-workspace.patient-dashboard .tit {
+  background: linear-gradient(to right, #3a7bd5, #00d2ff);
+}
+
+.legacy-workspace .content,
+.legacy-workspace .content1,
+.legacy-workspace .add_app {
+  margin-bottom: 20px;
+  padding: 20px;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 2px 15px rgba(0, 0, 0, 0.05);
+}
+
+.legacy-workspace .search {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin-bottom: 20px;
+}
+
+.legacy-workspace .ap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 12px;
+}
+
+.legacy-workspace .ap span {
+  color: #475569;
+  font-weight: 600;
+}
+
+.legacy-workspace .p2 {
+  margin: 0 0 15px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e2e8f0;
+  color: #3a7bd5;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.legacy-workspace #appointment-form {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+
+.legacy-workspace .drop1,
+.legacy-workspace .drop2,
+.legacy-workspace .d3,
+.legacy-workspace .da,
+.legacy-workspace .frame {
+  height: 38px;
+  padding: 8px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  outline: none;
+  background: #fff;
+  color: #334155;
+  font-size: 14px;
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.legacy-workspace .drop1:focus,
+.legacy-workspace .drop2:focus,
+.legacy-workspace .d3:focus,
+.legacy-workspace .da:focus,
+.legacy-workspace .frame:focus {
+  border-color: #3a7bd5;
+  box-shadow: 0 0 0 3px rgba(58, 123, 213, 0.2);
+}
+
+.legacy-workspace .drop1,
+.legacy-workspace .drop2 {
+  width: 200px;
+}
+
+.legacy-workspace .d3,
+.legacy-workspace .da {
+  width: 180px;
+}
+
+.legacy-workspace .d1,
+.legacy-workspace .d2,
+.legacy-workspace .d4,
+.legacy-workspace .d5 {
+  color: #475569;
+  font-weight: 600;
+}
+
+.legacy-workspace #add,
+.legacy-workspace #del,
+.legacy-workspace .button,
+.legacy-workspace .button1,
+.legacy-workspace .de,
+.legacy-workspace .s {
+  height: 40px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 20px;
+  background: linear-gradient(to right, #3a7bd5, #00d2ff);
+  box-shadow: 0 4px 10px rgba(26, 95, 180, 0.3);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 0.3s ease, transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.legacy-workspace #del {
+  background: linear-gradient(to right, #ef4444, #f97316);
+}
+
+.legacy-workspace .button[disabled],
+.legacy-workspace .button1[disabled],
+.legacy-workspace .de[disabled],
+.legacy-workspace #add[disabled],
+.legacy-workspace #del[disabled] {
+  cursor: not-allowed;
+  opacity: 0.55;
+  transform: none;
+}
+
+.legacy-workspace #add:hover,
+.legacy-workspace #del:hover,
+.legacy-workspace .button:hover,
+.legacy-workspace .button1:hover,
+.legacy-workspace .de:hover,
+.legacy-workspace .s:hover {
+  opacity: 0.9;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+}
+
+.legacy-workspace #add:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+  transform: none;
+}
+
+.legacy-workspace .table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.legacy-workspace .table th {
+  padding: 12px 15px;
+  border-bottom: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  color: #64748b;
+  text-align: left;
+  font-weight: 600;
+}
+
+.legacy-workspace .table td {
+  padding: 12px 15px;
+  border-bottom: 1px solid #e2e8f0;
+  color: #475569;
+}
+
+.legacy-workspace .table tr:hover td {
+  background-color: #f8fafc;
+}
+
+.legacy-workspace .t1 {
+  width: 80px;
+}
+
+.legacy-workspace .t2 {
+  width: 150px;
+}
+
+.legacy-workspace .t4 {
+  width: 120px;
+}
+
+.legacy-workspace .appointments-scroll,
+.legacy-workspace .table-scroll {
+  overflow-y: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.legacy-workspace .appointments-scroll {
+  max-height: 440px;
+}
+
+.legacy-workspace .table-scroll {
+  min-height: calc(100vh - 280px);
+}
+
+.legacy-workspace .appointments-table thead th,
+.legacy-workspace .table-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: #f8fafc;
+}
+
+.legacy-workspace .appointment-empty {
+  text-align: center;
+  color: #94a3b8;
+}
+
+.legacy-workspace #prescription .content,
+.legacy-workspace #medication .content {
+  min-height: calc(100vh - 220px);
+  margin-bottom: 0;
+}
+
+.legacy-workspace .msg-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.legacy-workspace .msg {
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #f8fafc;
+  color: #475569;
+}
+
+.legacy-workspace .msg.error {
+  border-color: #fca5a5;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.legacy-workspace .msg.info {
+  border-color: #93c5fd;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.legacy-workspace .flash-messages {
+  margin-bottom: 20px;
+}
+
+.legacy-workspace .flash-message {
+  padding: 12px 15px;
+  margin: 5px 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+
+.legacy-workspace .flash-message.success {
+  border-color: #c3e6cb;
+  background-color: #d4edda;
+  color: #155724;
+}
+
+.legacy-workspace .flash-message.error {
+  border-color: #f5c6cb;
+  background-color: #f8d7da;
+  color: #721c24;
+}
+
+.legacy-workspace .flash-message.info {
+  border-color: #bee5eb;
+  background-color: #d1ecf1;
+  color: #0c5460;
+}
+
+.legacy-workspace #info1 {
+  position: relative;
+  min-height: calc(100vh - 120px);
+  padding: 30px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #fff url("/legacy/img/patient-blur.jpg") center / cover no-repeat;
+  box-shadow: 0 2px 15px rgba(0, 0, 0, 0.05);
+}
+
+.legacy-workspace #info1::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.legacy-workspace.doctor-dashboard #info {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - 120px);
+  border-radius: 8px;
+  background:
+    linear-gradient(rgba(26, 95, 180, 0.8), rgba(53, 132, 228, 0.8)),
+    url("/legacy/img/doctor-blur.jpg") center / cover no-repeat;
+}
+
+.legacy-workspace .d_information {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+.legacy-workspace.doctor-dashboard .d_information {
+  padding: 30px;
+  border-radius: 12px;
+  background-color: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+}
+
+.legacy-workspace .d_information p {
+  margin: 0 0 15px;
+  padding: 8px 12px;
+  border-radius: 4px;
+  background-color: rgba(248, 250, 252, 0.7);
+  color: #334155;
+  font-size: 16px;
+}
+
+.legacy-workspace.doctor-dashboard .d_information p {
+  padding: 0 0 15px;
+  border-bottom: 1px solid #e2e8f0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.legacy-workspace .profile-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.legacy-workspace .off {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.legacy-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow: auto;
+  padding: 6vh 16px;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.legacy-modal .modal-content,
+.legacy-modal-content {
+  position: relative;
+  width: min(760px, 92vw);
+  max-height: 84vh;
+  overflow-y: auto;
+  padding: 25px;
+  border-radius: 10px;
+  background-color: #fff;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+.legacy-modal .close,
+.legacy-modal-close {
+  position: absolute;
+  top: 12px;
+  right: 18px;
+  border: 0;
+  background: transparent;
+  color: #64748b;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.legacy-modal h2 {
+  margin: 0 0 20px;
+  color: #1a5fb4;
+  font-size: 22px;
+}
+
+.legacy-modal .detail-item,
+.legacy-workspace .detail-item {
+  margin-bottom: 15px;
+  padding: 12px;
+  border-left: 4px solid #3a7bd5;
+  border-radius: 6px;
+  background-color: #f8fafc;
+}
+
+.legacy-modal .detail-item strong,
+.legacy-workspace .detail-item strong {
+  display: inline-block;
+  min-width: 100px;
+  color: #3a7bd5;
+}
+
+.legacy-modal .detail-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.legacy-modal .detail-label {
+  width: 110px;
+  flex-shrink: 0;
+  color: #1a5fb4;
+  font-weight: 700;
+}
+
+.legacy-modal .detail-value {
+  flex: 1;
+  color: #334155;
+}
+
+.legacy-modal .medication-table,
+.legacy-modal .detail-table {
+  width: 100%;
+  margin: 15px 0;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.legacy-modal .medication-table th,
+.legacy-modal .medication-table td,
+.legacy-modal .detail-table th,
+.legacy-modal .detail-table td {
+  padding: 10px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+}
+
+.legacy-modal .medication-table th,
+.legacy-modal .detail-table th {
+  background-color: #f8fafc;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.legacy-modal .total-price,
+.legacy-modal .total-row {
+  border-radius: 5px;
+  background-color: #e6f7ff;
+  font-weight: 700;
+}
+
+.legacy-modal .popup {
+  width: min(640px, 92vw);
+  padding: 25px 35px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.2);
+}
+
+.legacy-modal .popup form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.legacy-modal .popup label {
+  color: #1a5fb4;
+  font-weight: 500;
+}
+
+.legacy-modal .checkbox-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.legacy-modal .checkbox-line input {
+  width: auto;
+}
+
+.legacy-modal .popup input,
+.legacy-modal .popup select,
+.legacy-modal .popup textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  font-size: 14px;
+  outline: none;
+}
+
+.legacy-modal .btn-action {
+  height: 40px;
+  margin-top: 10px;
+  border: 0;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #1a5fb4, #3584e4);
+  color: #fff;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.legacy-modal .med-row {
+  display: grid;
+  grid-template-columns: 1fr 100px auto;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.legacy-modal .delete-btn {
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 5px;
+  background: #f56565;
+  color: #fff;
+  cursor: pointer;
+}
+
+.legacy-modal .add-btn-container {
+  display: flex;
+  justify-content: flex-end;
+  margin: 8px 0 10px;
+}
+
 .page-container {
   min-height: 100vh;
   background: #f5f7fa;
@@ -141,6 +794,44 @@ body {
 }
 
 @media (max-width: 768px) {
+  .legacy-workspace .nav {
+    position: relative;
+    width: 100%;
+    height: auto;
+  }
+
+  .legacy-workspace .nav2 {
+    width: calc(50% - 20px);
+    height: 56px;
+    display: inline-flex;
+  }
+
+  .legacy-workspace .n_logo {
+    height: 56px;
+    padding-left: 48px;
+    background-size: 22px;
+    font-size: 15px;
+  }
+
+  .legacy-workspace .detail {
+    margin-left: 0;
+    padding: 15px;
+  }
+
+  .legacy-workspace #appointment-form {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .legacy-workspace .drop1,
+  .legacy-workspace .drop2,
+  .legacy-workspace .d3,
+  .legacy-workspace .da,
+  .legacy-workspace .frame {
+    width: 100%;
+    max-width: 320px;
+  }
+
   .page-container > .el-header {
     position: relative;
     width: 100% !important;

@@ -35,6 +35,9 @@ public class Doctor {
     @TableField("id_card")
     private String idCard;
 
+    @TableField(exist = false)
+    private String departmentName;
+
     public Doctor(Long doctorId, Long departmentId, String name, Integer age,
                   String gender, String contact, String idCard) {
         this.doctorId = doctorId;

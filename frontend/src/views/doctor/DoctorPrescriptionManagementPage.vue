@@ -1,158 +1,145 @@
 <template>
-  <el-container class="page-container doctor-dashboard">
-    <el-header style="padding:0;height:auto">
-      <el-menu mode="vertical" :default-active="activeMenu" router>
-        <el-menu-item index="/">首页</el-menu-item>
-        <el-menu-item index="/doctor/treatment">就诊安排</el-menu-item>
-        <el-menu-item index="/doctor/prescriptions">处方管理</el-menu-item>
-        <el-menu-item index="/doctor/drug-orders">药品订单</el-menu-item>
-        <el-menu-item index="/doctor/profile">个人信息</el-menu-item>
-        <el-menu-item @click="handleLogout">退出登录</el-menu-item>
-      </el-menu>
-    </el-header>
-    <el-main>
-      <h3>处方管理</h3>
+  <LegacyDoctorLayout active="prescriptions">
+    <div id="prescription">
+      <div class="search">
+        <form class="ap" @submit.prevent="loadPrescriptions">
+          <span>患者姓名筛选</span>
+          <input v-model.trim="patientName" type="text" name="pname" class="da">
+          <input type="submit" value="确定" class="de">
+        </form>
+      </div>
 
-      <!-- 筛选 -->
-      <el-form inline>
-        <el-form-item label="病人名称">
-          <el-input v-model="patientName" placeholder="输入病人名称筛选" clearable />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="loadPrescriptions">查询</el-button>
-        </el-form-item>
-      </el-form>
+      <div class="content">
+        <div class="table-scroll">
+          <table class="table">
+            <thead>
+              <tr>
+                <th class="t1">记录号</th>
+                <th class="t2">病人名称</th>
+                <th class="t2">医生名称</th>
+                <th class="t4">开具日期</th>
+                <th class="t4">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="pre in prescriptions" :key="pre.recordId">
+                <th class="t1">{{ pre.recordId }}</th>
+                <th class="t2">{{ pre.patientName || pre.patientId }}</th>
+                <th class="t2">{{ pre.doctorName || pre.doctorId }}</th>
+                <th class="t4">{{ formatDate(pre.recordDate) }}</th>
+                <th class="t4">
+                  <button class="button" @click="showPrescriptionDetail(pre.recordId)">查看处方</button>
+                </th>
+              </tr>
+              <tr v-if="!loading && prescriptions.length === 0">
+                <td colspan="5" class="appointment-empty">暂无处方记录</td>
+              </tr>
+              <tr v-if="loading">
+                <td colspan="5" class="appointment-empty">加载中...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
 
-      <!-- 处方列表 -->
-      <el-table :data="prescriptions" border stripe v-loading="loading">
-        <el-table-column prop="recordId" label="记录号" width="90" />
-        <el-table-column label="病人名称" min-width="100">
-          <template #default="{ row }">
-            {{ row.patientName || row.patientId }}
-          </template>
-        </el-table-column>
-        <el-table-column prop="doctorName" label="医生名称" min-width="100" />
-        <el-table-column label="开具日期" width="170">
-          <template #default="{ row }">
-            {{ row.recordDate || row.createdAt || row.prescriptionDate }}
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="120" fixed="right">
-          <template #default="{ row }">
-            <el-button size="small" type="primary" @click="showPrescriptionDetail(row.recordId)">
-              查看处方
-            </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-
-      <!-- 处方详情弹窗 -->
-      <el-dialog v-model="detailVisible" title="处方详情" width="600px" destroy-on-close>
-        <el-descriptions v-if="currentRecord" :column="2" border>
-          <el-descriptions-item label="病人名称">
-            {{ currentRecord.patientName || currentRecord.patientId }}
-          </el-descriptions-item>
-          <el-descriptions-item label="医生名称">
-            {{ currentRecord.doctorName }}
-          </el-descriptions-item>
-          <el-descriptions-item label="所属科室">
-            {{ currentRecord.departmentName }}
-          </el-descriptions-item>
-          <el-descriptions-item label="开具日期">
-            {{ currentRecord.recordDate || currentRecord.createdAt || currentRecord.prescriptionDate }}
-          </el-descriptions-item>
-          <el-descriptions-item label="诊断结果" :span="2">
-            {{ currentRecord.diagnosis }}
-          </el-descriptions-item>
-          <el-descriptions-item label="治疗方案" :span="2">
-            {{ currentRecord.treatmentPlan }}
-          </el-descriptions-item>
-          <el-descriptions-item label="处方内容" :span="2">
-            {{ currentRecord.prescriptionContent }}
-          </el-descriptions-item>
-        </el-descriptions>
-        <template #footer>
-          <el-button @click="detailVisible = false">关闭</el-button>
-        </template>
-      </el-dialog>
-    </el-main>
-  </el-container>
+    <div v-if="detailVisible" class="legacy-modal" @click.self="closeModal">
+      <div class="modal-content">
+        <button type="button" class="close" @click="closeModal">&times;</button>
+        <h2>处方详情</h2>
+        <div v-if="detailLoading" class="loading"><p>加载中...</p></div>
+        <div v-else-if="currentRecord" class="prescription-details">
+          <div class="detail-row">
+            <div class="detail-label">患者姓名</div>
+            <div class="detail-value">{{ currentRecord.patientName || '' }}</div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">年龄:</div>
+            <div class="detail-value">{{ currentRecord.patientAge || '' }}</div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">性别:</div>
+            <div class="detail-value">{{ currentRecord.patientGender || '' }}</div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">身份证号:</div>
+            <div class="detail-value">{{ currentRecord.patientIdCard || '' }}</div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">科室:</div>
+            <div class="detail-value">{{ currentRecord.departmentName || '' }}</div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">药品名称:</div>
+            <div class="detail-value">{{ medicationNames }}</div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">诊断:</div>
+            <div class="detail-value">{{ currentRecord.diagnosis || '' }}</div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">记录日期:</div>
+            <div class="detail-value">{{ formatDate(currentRecord.recordDate) }}</div>
+          </div>
+        </div>
+        <div v-else class="detail-item">未找到处方信息</div>
+      </div>
+    </div>
+  </LegacyDoctorLayout>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { logout } from '../../api/auth'
+import { computed, onMounted, ref } from 'vue'
+import LegacyDoctorLayout from '../../components/LegacyDoctorLayout.vue'
 import * as doctorApi from '../../api/doctor'
-import { ElMessage } from 'element-plus'
-
-const router = useRouter()
-const activeMenu = ref('/doctor/prescriptions')
 
 const patientName = ref('')
 const prescriptions = ref([])
 const loading = ref(false)
-
+const detailLoading = ref(false)
 const detailVisible = ref(false)
 const currentRecord = ref(null)
+const medications = ref([])
+
+const formatDate = (value) => {
+  if (!value) return ''
+  return String(value).replace('T', ' ').slice(0, 19)
+}
+
+const medicationNames = computed(() => {
+  if (!medications.value.length) return '无药品信息'
+  return medications.value.join(', ')
+})
 
 const loadPrescriptions = async () => {
   loading.value = true
   try {
     const res = await doctorApi.getDoctorPrescriptions(patientName.value || undefined)
-    if (res && res.success) {
-      prescriptions.value = res?.payload?.prescriptions || []
-    } else {
-      ElMessage.error(res?.message || '加载处方列表失败')
-    }
-  } catch (e) {
-    ElMessage.error('加载处方列表失败')
+    prescriptions.value = res?.success ? (res.payload?.prescriptions || []) : []
   } finally {
     loading.value = false
   }
 }
 
 const showPrescriptionDetail = async (recordId) => {
+  detailVisible.value = true
+  detailLoading.value = true
+  currentRecord.value = null
+  medications.value = []
   try {
     const res = await doctorApi.getDoctorPrescriptionDetail(recordId)
-    if (res && res.success) {
-      currentRecord.value = res?.payload?.prescription || null
-      detailVisible.value = true
-    } else {
-      ElMessage.error(res?.message || '加载处方详情失败')
+    if (res?.success) {
+      currentRecord.value = res.payload?.prescription || null
+      medications.value = res.payload?.medications || []
     }
-  } catch (e) {
-    ElMessage.error('加载处方详情失败')
+  } finally {
+    detailLoading.value = false
   }
 }
 
-const handleLogout = async () => {
-  await logout()
-  sessionStorage.clear()
-  router.push('/')
+const closeModal = () => {
+  detailVisible.value = false
 }
 
-onMounted(() => {
-  try {
-    loadPrescriptions()
-  } catch (e) {
-    ElMessage.error('页面加载失败')
-  }
-})
+onMounted(loadPrescriptions)
 </script>
-
-<style scoped>
-.page-container {
-  min-height: 100vh;
-  background: #f5f7fa;
-}
-.el-header {
-  padding: 0;
-}
-.el-main {
-  padding: 20px;
-}
-h3 {
-  margin-bottom: 20px;
-}
-</style>

@@ -5,8 +5,11 @@ import com.emr.domain.entity.Appointment;
 import com.emr.domain.entity.Department;
 import com.emr.domain.entity.Doctor;
 import com.emr.infrastructure.mapper.AppointmentMapper;
+import com.emr.infrastructure.mapper.AdmissionRecordMapper;
 import com.emr.infrastructure.mapper.DepartmentMapper;
 import com.emr.infrastructure.mapper.DoctorMapper;
+import com.emr.infrastructure.mapper.MedicalRecordMapper;
+import com.emr.infrastructure.mapper.MedicationOrderMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +32,9 @@ public class PatientAppointmentController {
     private final DepartmentMapper departmentMapper;
     private final DoctorMapper doctorMapper;
     private final AppointmentMapper appointmentMapper;
+    private final MedicalRecordMapper medicalRecordMapper;
+    private final MedicationOrderMapper medicationOrderMapper;
+    private final AdmissionRecordMapper admissionRecordMapper;
 
     @Transactional
     public ActionResult createAppointment(Long patientId, Long doctorId, Long departmentId,
@@ -81,6 +87,21 @@ public class PatientAppointmentController {
 
         updateStatus(appointmentId, "已取消");
         return ActionResult.ok("预约已取消");
+    }
+
+    @Transactional
+    public ActionResult deleteAppointmentById(Long appointmentId, Long patientId) {
+        Appointment appointment = appointmentMapper.selectById(appointmentId);
+        if (appointment == null) return ActionResult.fail("预约不存在");
+        if (!appointment.getPatientId().equals(patientId)) return ActionResult.fail("无权删除此预约");
+        if ("待就诊".equals(appointment.getStatus())) {
+            return ActionResult.fail("请先取消预约，再删除记录");
+        }
+        medicationOrderMapper.clearAppointmentId(appointmentId);
+        medicalRecordMapper.clearAppointmentId(appointmentId);
+        admissionRecordMapper.clearAppointmentId(appointmentId);
+        appointmentMapper.deleteById(appointmentId);
+        return ActionResult.ok("预约记录已删除");
     }
 
     public List<Department> getDepartmentList() {

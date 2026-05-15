@@ -12,7 +12,8 @@ import java.util.List;
 @Mapper
 public interface AppointmentMapper extends BaseMapper<Appointment> {
 
-    @Select("SELECT a.*, d.name AS doctor_name, dept.name AS department_name " +
+    @Select("SELECT a.*, d.name AS doctor_name, dept.name AS department_name, " +
+            "dept.location AS department_location " +
             "FROM appointments a " +
             "LEFT JOIN doctors d ON a.doctor_id = d.doctor_id " +
             "LEFT JOIN department dept ON a.department_id = dept.department_id " +
@@ -20,10 +21,12 @@ public interface AppointmentMapper extends BaseMapper<Appointment> {
     List<Appointment> getAppointmentByPatientId(@Param("patientId") Long patientId);
 
     @Select("SELECT a.*, p.name AS patient_name, p.gender AS patient_gender, " +
-            "p.age AS patient_age, p.contact AS patient_contact, dept.name AS department_name " +
+            "p.age AS patient_age, p.contact AS patient_contact, dept.name AS department_name, " +
+            "dept.location AS department_location, ar.ward_id AS ward_id " +
             "FROM appointments a " +
             "LEFT JOIN patients p ON a.patient_id = p.patient_id " +
             "LEFT JOIN department dept ON a.department_id = dept.department_id " +
+            "LEFT JOIN admission_records ar ON ar.appointment_id = a.appointment_id AND ar.discharge_date IS NULL " +
             "WHERE a.doctor_id = #{doctorId} " +
             "AND (#{date} IS NULL OR DATE(a.appointment_date) = #{date}) " +
             "AND a.status <> '已取消' " +
@@ -32,10 +35,12 @@ public interface AppointmentMapper extends BaseMapper<Appointment> {
                                                         @Param("date") String date);
 
     @Select("SELECT a.*, p.name AS patient_name, p.gender AS patient_gender, " +
-            "p.age AS patient_age, p.contact AS patient_contact, dept.name AS department_name " +
+            "p.age AS patient_age, p.contact AS patient_contact, dept.name AS department_name, " +
+            "dept.location AS department_location, ar.ward_id AS ward_id " +
             "FROM appointments a " +
             "LEFT JOIN patients p ON a.patient_id = p.patient_id " +
             "LEFT JOIN department dept ON a.department_id = dept.department_id " +
+            "LEFT JOIN admission_records ar ON ar.appointment_id = a.appointment_id AND ar.discharge_date IS NULL " +
             "WHERE a.doctor_id = #{doctorId} AND a.status <> '已取消' " +
             "ORDER BY a.appointment_date DESC")
     List<Appointment> getAppointmentByDoctorId(@Param("doctorId") Long doctorId);

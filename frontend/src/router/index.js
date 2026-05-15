@@ -19,8 +19,8 @@ const routes = [
   // 医生端
   {
     path: '/doctor/treatment',
-    name: 'DoctorTreatmentManagementPage',
-    component: () => import('../views/doctor/DoctorTreatmentManagementPage.vue'),
+    name: 'DoctorTreatmentArrangementPage',
+    component: () => import('../views/doctor/DoctorTreatmentArrangementPage.vue'),
     meta: { requiresAuth: true, role: 'doctor' }
   },
   {

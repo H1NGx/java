@@ -71,6 +71,12 @@ public class PatientController {
         return appointmentController.cancelAppointmentById(id, patientId);
     }
 
+    @DeleteMapping("/appointments/{id}")
+    public ActionResult deleteAppointment(@PathVariable Long id, HttpSession session) {
+        Long patientId = getPatientId(session);
+        return appointmentController.deleteAppointmentById(id, patientId);
+    }
+
     @GetMapping("/medical-records")
     public ActionResult getMedicalRecords(@RequestParam(required = false) String date,
                                            HttpSession session) {
@@ -86,7 +92,8 @@ public class PatientController {
         if (record == null || !Objects.equals(record.getPatientId(), patientId)) {
             return ActionResult.fail("未找到医疗记录");
         }
-        return ActionResult.ok("ok", Map.of("record", record));
+        List<String> medications = orderDetailMapper.getMedicationNamesByMedicalRecordId(id);
+        return ActionResult.ok("ok", Map.of("record", record, "medications", medications));
     }
 
     @GetMapping("/drug-orders")

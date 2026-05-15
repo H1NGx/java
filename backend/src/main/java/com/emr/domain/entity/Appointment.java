@@ -52,6 +52,12 @@ public class Appointment {
     private String departmentName;
 
     @TableField(exist = false)
+    private String departmentLocation;
+
+    @TableField(exist = false)
+    private Long wardId;
+
+    @TableField(exist = false)
     private String patientGender;
 
     @TableField(exist = false)

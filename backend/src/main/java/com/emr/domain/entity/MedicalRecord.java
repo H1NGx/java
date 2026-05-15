@@ -9,6 +9,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -75,7 +76,16 @@ public class MedicalRecord {
     private String wardType;
 
     @TableField(exist = false)
+    private Long wardId;
+
+    @TableField(exist = false)
+    private String wardStatus;
+
+    @TableField(exist = false)
     private String wardLocation;
+
+    @TableField(exist = false)
+    private BigDecimal wardCost;
 
     public List<MedicalRecord> getRecordByPatientId(Long patientId) {
         return List.of();

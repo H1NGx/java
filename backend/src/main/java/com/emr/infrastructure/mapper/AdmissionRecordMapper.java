@@ -51,4 +51,7 @@ public interface AdmissionRecordMapper extends BaseMapper<AdmissionRecord> {
             "WHERE admission_id = #{admissionId}")
     void completeDischarge(@Param("admissionId") Long admissionId,
                            @Param("dischargeDate") LocalDateTime dischargeDate);
+
+    @Update("UPDATE admission_records SET appointment_id = NULL WHERE appointment_id = #{appointmentId}")
+    int clearAppointmentId(@Param("appointmentId") Long appointmentId);
 }

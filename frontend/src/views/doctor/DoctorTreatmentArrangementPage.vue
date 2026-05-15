@@ -1,0 +1,311 @@
+<template>
+  <LegacyDoctorLayout active="treatment">
+    <div v-if="notice.text" class="flash-messages">
+      <div class="flash-message" :class="notice.type">{{ notice.text }}</div>
+    </div>
+
+    <div id="appoint">
+      <div class="search">
+        <form class="ap" @submit.prevent="loadAppointments">
+          <span>预约日期筛选</span>
+          <input v-model="filterDate" class="da" name="date" type="date">
+          <input class="de" type="submit" value="确定">
+        </form>
+      </div>
+
+      <div class="content">
+        <div class="table-scroll">
+          <table class="table">
+            <thead>
+              <tr>
+                <th class="t1">预约号</th>
+                <th class="t1">病人ID</th>
+                <th class="t2">病人名称</th>
+                <th class="t4">预约时间</th>
+                <th class="t4">住院状态</th>
+                <th class="t4">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="appt in appointments" :key="appt.appointmentId">
+                <th class="t1">{{ appt.appointmentId }}</th>
+                <th class="t1">{{ appt.patientId }}</th>
+                <th class="t2">{{ appt.patientName || appt.patientId }}</th>
+                <th class="t4">{{ formatDate(appt.appointmentDate || appt.appointmentTime) }}</th>
+                <th class="t4">{{ statusLabel(appt) }}</th>
+                <th class="t4">
+                  <button
+                    type="button"
+                    class="button"
+                    :disabled="appt.status !== '住院中'"
+                    @click="handleDischarge(appt)"
+                  >
+                    出院
+                  </button>
+                  <button type="button" class="button" @click="openPrescriptionDialog(appt)">写处方</button>
+                  <button type="button" class="button" @click="openOrderDialog(appt)">创建药品订单</button>
+                </th>
+              </tr>
+              <tr v-if="!loading && appointments.length === 0">
+                <td colspan="6" class="appointment-empty">暂无就诊安排</td>
+              </tr>
+              <tr v-if="loading">
+                <td colspan="6" class="appointment-empty">加载中...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="prescriptionVisible" class="legacy-modal" @click.self="prescriptionVisible = false">
+      <div class="popup">
+        <button type="button" class="close" @click="prescriptionVisible = false">&times;</button>
+        <form id="prescribe-form" @submit.prevent="submitPrescription">
+          <p><strong>当前患者：</strong><span>{{ currentAppointment.patientName }}</span></p>
+
+          <label class="checkbox-line">
+            <input v-model="prescriptionForm.needAdmission" type="checkbox">
+            是否住院
+          </label>
+
+          <div v-if="prescriptionForm.needAdmission">
+            <label>病房</label>
+            <select v-model="prescriptionForm.wardId" required>
+              <option disabled value="">请选择病房</option>
+              <option v-for="ward in wards" :key="ward.wardId" :value="ward.wardId">
+                {{ ward.type }}型病房 - {{ ward.location }} - 剩余{{ ward.availableBeds }}床
+              </option>
+            </select>
+          </div>
+
+          <label>处方内容</label>
+          <input v-model.trim="prescriptionForm.diagnosis" type="text" required placeholder="请输入处方内容">
+
+          <label>治疗方案</label>
+          <textarea v-model.trim="prescriptionForm.treatmentPlan" rows="3" placeholder="请输入治疗方案"></textarea>
+
+          <button type="submit" class="btn-action" :disabled="submittingPrescription">
+            {{ submittingPrescription ? '提交中...' : '提交处方' }}
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <div v-if="orderVisible" class="legacy-modal" @click.self="orderVisible = false">
+      <div class="popup">
+        <button type="button" class="close" @click="orderVisible = false">&times;</button>
+        <form id="order-form" @submit.prevent="submitDrugOrder">
+          <p><strong>当前患者：</strong><span>{{ currentAppointment.patientName }}</span></p>
+
+          <div id="medications-container">
+            <div v-for="(item, index) in orderForm.drugItems" :key="index" class="med-row">
+              <select v-model="item.drugId" required>
+                <option disabled value="">请选择药品</option>
+                <option v-for="drug in drugs" :key="drug.medicationId" :value="drug.medicationId">
+                  {{ drug.name }}（{{ formatCurrency(drug.price) }} / 库存{{ drug.stock }}）
+                </option>
+              </select>
+              <input v-model.number="item.quantity" type="number" min="1" required>
+              <button
+                type="button"
+                class="delete-btn"
+                :disabled="orderForm.drugItems.length <= 1"
+                @click="removeDrugRow(index)"
+              >
+                删除
+              </button>
+            </div>
+          </div>
+
+          <div class="add-btn-container">
+            <button type="button" class="button" @click="addDrugRow">新增药品</button>
+          </div>
+
+          <label>药房</label>
+          <select v-model="orderForm.pharmacyId" required>
+            <option disabled value="">请选择药房</option>
+            <option v-for="pharmacy in pharmacies" :key="pharmacy.pharmacyId" :value="pharmacy.pharmacyId">
+              {{ pharmacy.name }}
+            </option>
+          </select>
+
+          <button type="submit" class="btn-action" :disabled="submittingOrder">
+            {{ submittingOrder ? '提交中...' : '提交订单' }}
+          </button>
+        </form>
+      </div>
+    </div>
+  </LegacyDoctorLayout>
+</template>
+
+<script setup>
+import { onMounted, ref } from 'vue'
+import LegacyDoctorLayout from '../../components/LegacyDoctorLayout.vue'
+import * as doctorApi from '../../api/doctor'
+
+const filterDate = ref('')
+const appointments = ref([])
+const loading = ref(false)
+const wards = ref([])
+const drugs = ref([])
+const pharmacies = ref([])
+const notice = ref({ type: '', text: '' })
+
+const prescriptionVisible = ref(false)
+const submittingPrescription = ref(false)
+const currentAppointment = ref({})
+const prescriptionForm = ref({
+  diagnosis: '',
+  treatmentPlan: '',
+  prescriptionContent: '',
+  needAdmission: false,
+  wardId: ''
+})
+
+const orderVisible = ref(false)
+const submittingOrder = ref(false)
+const orderForm = ref({
+  pharmacyId: '',
+  drugItems: [{ drugId: '', quantity: 1 }]
+})
+
+const showNotice = (type, text) => {
+  notice.value = { type, text }
+}
+
+const formatDate = (value) => {
+  if (!value) return ''
+  return String(value).replace('T', ' ').slice(0, 19)
+}
+
+const formatCurrency = (value) => {
+  if (value === null || value === undefined || value === '') return '0'
+  return Number(value).toFixed(2)
+}
+
+const statusLabel = (appt) => {
+  if (appt.status === '住院中' && appt.wardId) return `住院中（病房 ${appt.wardId}）`
+  return appt.status || '待就诊'
+}
+
+const loadAppointments = async () => {
+  loading.value = true
+  try {
+    const res = await doctorApi.getDoctorAppointments(filterDate.value || undefined)
+    if (res?.success) {
+      appointments.value = res.payload?.appointments || []
+    } else {
+      showNotice('error', res?.message || '加载预约列表失败')
+    }
+  } finally {
+    loading.value = false
+  }
+}
+
+const loadAuxiliaryData = async () => {
+  const [wardRes, drugRes, pharmacyRes] = await Promise.all([
+    doctorApi.getAvailableWards(),
+    doctorApi.getDoctorDrugs(),
+    doctorApi.getPharmacies()
+  ])
+  wards.value = Array.isArray(wardRes) ? wardRes : (wardRes?.payload || [])
+  drugs.value = Array.isArray(drugRes) ? drugRes : (drugRes?.payload || [])
+  pharmacies.value = Array.isArray(pharmacyRes) ? pharmacyRes : (pharmacyRes?.payload || [])
+}
+
+const handleDischarge = async (appt) => {
+  if (!window.confirm(`确认将病人「${appt.patientName || appt.patientId}」办理出院？`)) return
+  const res = await doctorApi.discharge({
+    patientId: appt.patientId,
+    appointmentId: appt.appointmentId
+  })
+  if (res?.success) {
+    showNotice('success', res.message || '出院办理成功')
+    await loadAppointments()
+  } else {
+    showNotice('error', res?.message || '出院办理失败')
+  }
+}
+
+const openPrescriptionDialog = (appt) => {
+  currentAppointment.value = appt
+  prescriptionForm.value = {
+    diagnosis: '',
+    treatmentPlan: '',
+    prescriptionContent: '',
+    needAdmission: false,
+    wardId: ''
+  }
+  prescriptionVisible.value = true
+}
+
+const submitPrescription = async () => {
+  submittingPrescription.value = true
+  try {
+    const res = await doctorApi.submitPrescription({
+      patientId: currentAppointment.value.patientId,
+      appointmentId: currentAppointment.value.appointmentId,
+      diagnosis: prescriptionForm.value.diagnosis,
+      treatmentPlan: prescriptionForm.value.treatmentPlan,
+      prescriptionContent: prescriptionForm.value.prescriptionContent || prescriptionForm.value.diagnosis,
+      needAdmission: prescriptionForm.value.needAdmission,
+      wardId: prescriptionForm.value.needAdmission ? prescriptionForm.value.wardId : null
+    })
+    if (res?.success) {
+      showNotice('success', res.message || '处方提交成功')
+      prescriptionVisible.value = false
+      await Promise.all([loadAppointments(), loadAuxiliaryData()])
+    } else {
+      showNotice('error', res?.message || '处方提交失败')
+    }
+  } finally {
+    submittingPrescription.value = false
+  }
+}
+
+const openOrderDialog = (appt) => {
+  currentAppointment.value = appt
+  orderForm.value = {
+    pharmacyId: '',
+    drugItems: [{ drugId: '', quantity: 1 }]
+  }
+  orderVisible.value = true
+}
+
+const addDrugRow = () => {
+  orderForm.value.drugItems.push({ drugId: '', quantity: 1 })
+}
+
+const removeDrugRow = (index) => {
+  if (orderForm.value.drugItems.length > 1) {
+    orderForm.value.drugItems.splice(index, 1)
+  }
+}
+
+const submitDrugOrder = async () => {
+  submittingOrder.value = true
+  try {
+    const res = await doctorApi.createDrugOrder({
+      patientId: currentAppointment.value.patientId,
+      appointmentId: currentAppointment.value.appointmentId,
+      pharmacyId: orderForm.value.pharmacyId,
+      departmentId: currentAppointment.value.departmentId,
+      drugItems: orderForm.value.drugItems
+    })
+    if (res?.success) {
+      showNotice('success', res.message || '药品订单创建成功')
+      orderVisible.value = false
+      await Promise.all([loadAppointments(), loadAuxiliaryData()])
+    } else {
+      showNotice('error', res?.message || '药品订单创建失败')
+    }
+  } finally {
+    submittingOrder.value = false
+  }
+}
+
+onMounted(async () => {
+  await Promise.all([loadAppointments(), loadAuxiliaryData()])
+})
+</script>

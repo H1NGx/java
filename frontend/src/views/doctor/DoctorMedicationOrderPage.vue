@@ -1,135 +1,165 @@
 <template>
-  <el-container class="page-container doctor-dashboard">
-    <el-header style="padding:0;height:auto">
-      <el-menu mode="vertical" :default-active="activeMenu" router>
-        <el-menu-item index="/">首页</el-menu-item>
-        <el-menu-item index="/doctor/treatment">就诊安排</el-menu-item>
-        <el-menu-item index="/doctor/prescriptions">处方管理</el-menu-item>
-        <el-menu-item index="/doctor/drug-orders">药品订单</el-menu-item>
-        <el-menu-item index="/doctor/profile">个人信息</el-menu-item>
-        <el-menu-item @click="handleLogout">退出登录</el-menu-item>
-      </el-menu>
-    </el-header>
-    <el-main>
-      <h3>药品订单管理</h3>
+  <LegacyDoctorLayout active="drug-orders">
+    <div v-if="notice.text" class="flash-messages">
+      <div class="flash-message" :class="notice.type">{{ notice.text }}</div>
+    </div>
 
-      <!-- 筛选 -->
-      <el-form inline>
-        <el-form-item label="病人名称">
-          <el-input v-model="filterPatientName" placeholder="输入病人名称筛选" clearable />
-        </el-form-item>
-        <el-form-item label="订单号">
-          <el-input v-model="filterOrderId" placeholder="输入订单号筛选" clearable />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="loadOrders">查询</el-button>
-        </el-form-item>
-      </el-form>
+    <div id="prescription">
+      <div class="search">
+        <form class="ap" @submit.prevent="loadOrders">
+          <span>患者姓名筛选</span>
+          <input v-model.trim="filterPatientName" type="text" name="pname" class="da">
+          <span>订单号筛选</span>
+          <input v-model.trim="filterOrderId" type="text" name="order_id" class="da">
+          <input type="submit" value="确定" class="de">
+        </form>
+      </div>
 
-      <!-- 订单列表 -->
-      <el-table :data="orders" border stripe v-loading="loading">
-        <el-table-column prop="orderId" label="订单号" width="90" />
-        <el-table-column label="病人名称" min-width="100">
-          <template #default="{ row }">
-            {{ row.patientName || row.patientId }}
-          </template>
-        </el-table-column>
-        <el-table-column prop="doctorName" label="医生名称" min-width="100" />
-        <el-table-column label="订单日期" width="170">
-          <template #default="{ row }">
-            {{ row.orderDate || row.createdAt }}
-          </template>
-        </el-table-column>
-        <el-table-column prop="status" label="状态" width="100" />
-        <el-table-column label="操作" width="200" fixed="right">
-          <template #default="{ row }">
-            <el-button size="small" type="primary" @click="showOrderDetail(row.orderId)">
-              订单详情
-            </el-button>
-            <el-button
-              v-if="row.status === '待取药' && (row.pickupStatus === '未取药' || row.pickupStatus === '待取药' || !row.pickupStatus)"
-              size="small"
-              type="danger"
-              @click="cancelOrder(row)"
-            >
-              取消订单
-            </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-
-      <!-- 订单详情弹窗 -->
-      <el-dialog v-model="detailVisible" title="订单详情" width="650px" destroy-on-close>
-        <div v-if="currentOrder">
-          <el-descriptions :column="2" border>
-            <el-descriptions-item label="订单号">
-              {{ currentOrder.orderId }}
-            </el-descriptions-item>
-            <el-descriptions-item label="病人名称">
-              {{ currentOrder.patientName || currentOrder.patientId }}
-            </el-descriptions-item>
-            <el-descriptions-item label="医生名称">
-              {{ currentOrder.doctorName }}
-            </el-descriptions-item>
-            <el-descriptions-item label="药房">
-              {{ currentOrder.pharmacyName }}
-            </el-descriptions-item>
-            <el-descriptions-item label="订单日期">
-              {{ currentOrder.orderDate || currentOrder.createdAt }}
-            </el-descriptions-item>
-            <el-descriptions-item label="状态">
-              {{ currentOrder.status }}
-            </el-descriptions-item>
-            <el-descriptions-item label="总价" :span="2">
-              <span style="font-weight: bold; color: #e4393c;">
-                ￥{{ currentOrder.totalPrice || 0 }}
-              </span>
-            </el-descriptions-item>
-          </el-descriptions>
-
-          <h4 style="margin-top: 20px; margin-bottom: 10px;">药品明细</h4>
-          <el-table :data="currentDetails" border stripe size="small" show-summary
-            :summary-method="getSummaries">
-            <el-table-column prop="medicationName" label="药品名称" />
-            <el-table-column prop="quantity" label="数量" width="80" />
-            <el-table-column label="单价" width="100">
-              <template #default="{ row }">
-                ￥{{ row.price || 0 }}
-              </template>
-            </el-table-column>
-            <el-table-column label="小计" width="120">
-              <template #default="{ row }">
-                ￥{{ row.subtotal || (row.price * row.quantity) || 0 }}
-              </template>
-            </el-table-column>
-          </el-table>
+      <div class="content">
+        <div class="table-scroll">
+          <table class="table">
+            <thead>
+              <tr>
+                <th class="t1">订单号</th>
+                <th class="t2">病人名称</th>
+                <th class="t2">医生名称</th>
+                <th class="t4">订单日期</th>
+                <th class="t2">状态</th>
+                <th class="t4">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="order in orders" :key="order.orderId">
+                <td class="t1">{{ order.orderId }}</td>
+                <td class="t2">{{ order.patientName || order.patientId }}</td>
+                <td class="t2">{{ order.doctorName || order.doctorId }}</td>
+                <td class="t4">{{ formatDate(order.orderDate) }}</td>
+                <td class="t2">{{ order.status || '待取药' }}</td>
+                <td class="t4">
+                  <button class="button view-order-btn" @click="showOrderDetail(order.orderId)">订单详情</button>
+                  <button
+                    v-if="canCancel(order)"
+                    class="button cancel-order-btn"
+                    style="margin-left: 8px;"
+                    @click="cancelOrder(order)"
+                  >
+                    取消订单
+                  </button>
+                  <span v-else style="margin-left: 8px; color: #888;">无法取消</span>
+                </td>
+              </tr>
+              <tr v-if="!loading && orders.length === 0">
+                <td class="t4" colspan="6" style="text-align:center; color:#666;">暂无订单记录</td>
+              </tr>
+              <tr v-if="loading">
+                <td class="t4" colspan="6" style="text-align:center; color:#666;">加载中...</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
-        <template #footer>
-          <el-button @click="detailVisible = false">关闭</el-button>
-        </template>
-      </el-dialog>
-    </el-main>
-  </el-container>
+      </div>
+    </div>
+
+    <div v-if="detailVisible" class="legacy-modal" @click.self="closeModal">
+      <div class="modal-content">
+        <button type="button" class="close" @click="closeModal">&times;</button>
+        <h2>订单详情</h2>
+        <div v-if="detailLoading" class="loading"><p>加载中...</p></div>
+        <div v-else-if="currentOrder" id="order-detail-content">
+          <div class="order-info">
+            <div class="detail-row">
+              <div class="detail-label">订单号</div>
+              <div class="detail-value">{{ currentOrder.orderId }}</div>
+            </div>
+            <div class="detail-row">
+              <div class="detail-label">患者姓名</div>
+              <div class="detail-value">{{ currentOrder.patientName || '' }}</div>
+            </div>
+            <div class="detail-row">
+              <div class="detail-label">医生姓名:</div>
+              <div class="detail-value">{{ currentOrder.doctorName || '' }}</div>
+            </div>
+            <div class="detail-row">
+              <div class="detail-label">药房:</div>
+              <div class="detail-value">{{ currentOrder.pharmacyName || '' }}</div>
+            </div>
+            <div class="detail-row">
+              <div class="detail-label">药店地址:</div>
+              <div class="detail-value">{{ currentOrder.pharmacyLocation || '无地址信息' }}</div>
+            </div>
+            <div class="detail-row">
+              <div class="detail-label">订单日期:</div>
+              <div class="detail-value">{{ formatDate(currentOrder.orderDate) }}</div>
+            </div>
+          </div>
+
+          <h3>药品明细</h3>
+          <table class="detail-table">
+            <thead>
+              <tr>
+                <th>药品名称</th>
+                <th>数量</th>
+                <th>单价</th>
+                <th>小计</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="detail in currentDetails" :key="detail.detailId">
+                <td>{{ detail.medicationName }}</td>
+                <td>{{ detail.quantity }}</td>
+                <td>¥{{ formatCurrency(detail.price) }}</td>
+                <td>¥{{ formatCurrency(detail.subtotal) }}</td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr class="total-row">
+                <td colspan="3" style="text-align: right; font-weight: bold;">总计:</td>
+                <td style="font-weight: bold;">¥{{ formatCurrency(currentOrder.totalPrice) }}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <div v-else class="detail-item">未找到订单信息</div>
+      </div>
+    </div>
+  </LegacyDoctorLayout>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
-import { logout } from '../../api/auth'
+import { onMounted, ref } from 'vue'
+import LegacyDoctorLayout from '../../components/LegacyDoctorLayout.vue'
 import * as doctorApi from '../../api/doctor'
-import { ElMessage, ElMessageBox } from 'element-plus'
-
-const router = useRouter()
-const activeMenu = ref('/doctor/drug-orders')
 
 const filterPatientName = ref('')
 const filterOrderId = ref('')
 const orders = ref([])
 const loading = ref(false)
+const notice = ref({ type: '', text: '' })
 
 const detailVisible = ref(false)
+const detailLoading = ref(false)
 const currentOrder = ref(null)
 const currentDetails = ref([])
+
+const showNotice = (type, text) => {
+  notice.value = { type, text }
+}
+
+const formatDate = (value) => {
+  if (!value) return ''
+  return String(value).replace('T', ' ').slice(0, 19)
+}
+
+const formatCurrency = (value) => {
+  if (value === null || value === undefined || value === '') return '0.00'
+  return Number(value).toFixed(2)
+}
+
+const canCancel = (order) => {
+  const status = order.status || '待取药'
+  const pickup = order.pickupStatus || '未取药'
+  return status === '待取药' && (pickup === '未取药' || pickup === '待取药')
+}
 
 const loadOrders = async () => {
   loading.value = true
@@ -138,91 +168,49 @@ const loadOrders = async () => {
     if (filterPatientName.value) params.patientName = filterPatientName.value
     if (filterOrderId.value) params.orderId = filterOrderId.value
     const res = await doctorApi.getDoctorDrugOrders(params)
-    if (res && res.success) {
-      orders.value = res?.payload?.orders || []
+    if (res?.success) {
+      orders.value = res.payload?.orders || []
     } else {
-      ElMessage.error(res?.message || '加载订单列表失败')
+      orders.value = []
+      showNotice('error', res?.message || '加载订单列表失败')
     }
-  } catch (e) {
-    ElMessage.error('加载订单列表失败')
   } finally {
     loading.value = false
   }
 }
 
 const showOrderDetail = async (orderId) => {
+  detailVisible.value = true
+  detailLoading.value = true
+  currentOrder.value = null
+  currentDetails.value = []
   try {
     const res = await doctorApi.getDoctorDrugOrderDetail(orderId)
-    if (res && res.success) {
-      currentOrder.value = res?.payload?.order || null
-      currentDetails.value = res?.payload?.details || []
-      detailVisible.value = true
+    if (res?.success) {
+      currentOrder.value = res.payload?.order || null
+      currentDetails.value = res.payload?.details || []
     } else {
-      ElMessage.error(res?.message || '加载订单详情失败')
+      showNotice('error', res?.message || '获取订单详情失败')
     }
-  } catch (e) {
-    ElMessage.error('加载订单详情失败')
+  } finally {
+    detailLoading.value = false
   }
 }
 
-const cancelOrder = async (row) => {
-  try {
-    await ElMessageBox.confirm(
-      `确认取消订单「${row.orderId}」？取消后库存将恢复。`,
-      '取消订单',
-      { type: 'warning', confirmButtonText: '确认取消', cancelButtonText: '返回' }
-    )
-  } catch {
-    return
-  }
-  try {
-    const res = await doctorApi.cancelDrugOrder(row.orderId)
-    if (res && res.success) {
-      ElMessage.success(res?.message || '订单已取消')
-      loadOrders()
-    } else {
-      ElMessage.error(res?.message || '取消订单失败')
-    }
-  } catch (e) {
-    ElMessage.error('取消订单失败')
+const cancelOrder = async (order) => {
+  if (!window.confirm('确定要取消该药品订单吗？')) return
+  const res = await doctorApi.cancelDrugOrder(order.orderId)
+  if (res?.success) {
+    showNotice('success', res.message || '订单取消成功')
+    await loadOrders()
+  } else {
+    showNotice('error', res?.message || '取消订单失败')
   }
 }
 
-const getSummaries = () => {
-  // 不显示 el-table 内置合计行，使用下方自定义总计
-  return []
+const closeModal = () => {
+  detailVisible.value = false
 }
 
-const handleLogout = async () => {
-  await logout()
-  sessionStorage.clear()
-  router.push('/')
-}
-
-onMounted(() => {
-  try {
-    loadOrders()
-  } catch (e) {
-    ElMessage.error('页面加载失败')
-  }
-})
+onMounted(loadOrders)
 </script>
-
-<style scoped>
-.page-container {
-  min-height: 100vh;
-  background: #f5f7fa;
-}
-.el-header {
-  padding: 0;
-}
-.el-main {
-  padding: 20px;
-}
-h3 {
-  margin-bottom: 20px;
-}
-h4 {
-  font-size: 15px;
-}
-</style>

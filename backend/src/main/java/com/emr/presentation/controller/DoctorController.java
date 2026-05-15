@@ -34,7 +34,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -94,19 +96,32 @@ public class DoctorController {
         if (admission.getDischargeDate() != null || "已出院".equals(admission.getStatus())) {
             return ActionResult.fail("该患者已出院");
         }
-        if (medicationOrderMapper.countPendingPickupByPatientId(admission.getPatientId()) > 0) {
-            return ActionResult.fail("患者仍有未取药订单，不能办理出院");
-        }
+        LocalDateTime dischargeDate = LocalDateTime.now();
+        BigDecimal drugTotal = medicationOrderMapper.sumMedicationCostByPatientBetween(
+                admission.getPatientId(), admission.getAdmissionDate(), dischargeDate);
+        Ward ward = wardMapper.selectById(admission.getWardId());
+        BigDecimal wardCost = ward != null && ward.getCost() != null ? ward.getCost() : BigDecimal.ZERO;
+        long days = admission.getAdmissionDate() == null
+                ? 1
+                : Math.max(1, ChronoUnit.DAYS.between(admission.getAdmissionDate().toLocalDate(), dischargeDate.toLocalDate()));
+        BigDecimal stayTotal = wardCost.multiply(BigDecimal.valueOf(days));
+        BigDecimal totalFee = drugTotal.add(stayTotal);
 
-        treatmentController.updateAdmissionRecord(admission.getAdmissionId(), LocalDateTime.now(), "已出院");
+        treatmentController.updateAdmissionRecord(admission.getAdmissionId(), dischargeDate, "已出院");
         treatmentController.updateBedStatus(admission.getWardId(), true);
-        medicalRecordMapper.updateStatusByAdmissionId(admission.getAdmissionId(), "已出院", LocalDateTime.now());
+        medicalRecordMapper.updateStatusByAdmissionId(admission.getAdmissionId(), "已出院", dischargeDate);
         if (admission.getAppointmentId() != null) {
             appointmentMapper.updateStatus(admission.getAppointmentId(), "已出院");
         } else if (appointmentId != null) {
             appointmentMapper.updateStatus(appointmentId, "已出院");
         }
-        return ActionResult.ok("出院操作成功");
+        String message = "出院操作成功，总费用 " + totalFee + "，药品费用 " + drugTotal + "，住院费用 " + stayTotal;
+        return ActionResult.ok(message, Map.of(
+                "totalFee", totalFee,
+                "drugTotal", drugTotal,
+                "stayTotal", stayTotal,
+                "stayDays", days
+        ));
     }
 
     @GetMapping("/appointments")
@@ -147,9 +162,11 @@ public class DoctorController {
 
     @GetMapping("/prescriptions/{id}")
     public ActionResult getPrescriptionDetail(@PathVariable Long id, HttpSession session) {
+        Long doctorId = getDoctorId(session);
         MedicalRecord record = medicalRecordMapper.getMedicalRecordDetailById(id);
-        if (record == null) return ActionResult.fail("未找到处方信息");
-        return ActionResult.ok("ok", Map.of("prescription", record));
+        if (record == null || !Objects.equals(record.getDoctorId(), doctorId)) return ActionResult.fail("未找到处方信息");
+        List<String> medications = orderDetailMapper.getMedicationNamesByMedicalRecordId(id);
+        return ActionResult.ok("ok", Map.of("prescription", record, "medications", medications));
     }
 
     @PostMapping("/drug-orders")

@@ -149,7 +149,12 @@ public class DoctorTreatmentController {
             }
         }
         if (medicalRecordId == null) {
-            return ActionResult.fail("请先为该患者开具诊疗记录");
+            MedicalRecord record = createMedicalRecord(patientId, doctorId, appointmentId,
+                    "药品订单", null, "药品订单", null);
+            record.setStatus("已完成");
+            record.setEndAt(LocalDateTime.now());
+            medicalRecordMapper.insert(record);
+            medicalRecordId = record.getRecordId();
         }
 
         for (Map<String, Object> item : drugItems) {

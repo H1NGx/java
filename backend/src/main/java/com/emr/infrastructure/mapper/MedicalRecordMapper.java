@@ -13,20 +13,30 @@ import java.util.List;
 public interface MedicalRecordMapper extends BaseMapper<MedicalRecord> {
 
     @Select("SELECT mr.*, d.name AS doctor_name, dept.name AS department_name, " +
-            "p.name AS patient_name " +
+            "p.name AS patient_name, ar.ward_id AS ward_id, w.type AS ward_type, " +
+            "w.location AS ward_location, w.cost AS ward_cost, " +
+            "CASE WHEN ar.admission_id IS NULL THEN '未住院' " +
+            "WHEN ar.discharge_date IS NULL THEN '住院中' ELSE '已出院' END AS ward_status " +
             "FROM medical_records mr " +
             "LEFT JOIN doctors d ON mr.doctor_id = d.doctor_id " +
             "LEFT JOIN department dept ON d.department_id = dept.department_id " +
             "LEFT JOIN patients p ON mr.patient_id = p.patient_id " +
+            "LEFT JOIN admission_records ar ON mr.admission_id = ar.admission_id " +
+            "LEFT JOIN wards w ON ar.ward_id = w.ward_id " +
             "WHERE mr.patient_id = #{patientId} ORDER BY mr.record_date DESC")
     List<MedicalRecord> getRecordByPatientId(@Param("patientId") Long patientId);
 
     @Select("SELECT mr.*, d.name AS doctor_name, dept.name AS department_name, " +
-            "p.name AS patient_name " +
+            "p.name AS patient_name, ar.ward_id AS ward_id, w.type AS ward_type, " +
+            "w.location AS ward_location, w.cost AS ward_cost, " +
+            "CASE WHEN ar.admission_id IS NULL THEN '未住院' " +
+            "WHEN ar.discharge_date IS NULL THEN '住院中' ELSE '已出院' END AS ward_status " +
             "FROM medical_records mr " +
             "LEFT JOIN doctors d ON mr.doctor_id = d.doctor_id " +
             "LEFT JOIN department dept ON d.department_id = dept.department_id " +
             "LEFT JOIN patients p ON mr.patient_id = p.patient_id " +
+            "LEFT JOIN admission_records ar ON mr.admission_id = ar.admission_id " +
+            "LEFT JOIN wards w ON ar.ward_id = w.ward_id " +
             "WHERE mr.patient_id = #{patientId} AND DATE(mr.record_date) = #{date} " +
             "ORDER BY mr.record_date DESC")
     List<MedicalRecord> getRecordByPatientIdAndDate(@Param("patientId") Long patientId,
@@ -60,7 +70,10 @@ public interface MedicalRecordMapper extends BaseMapper<MedicalRecord> {
 
     @Select("SELECT mr.*, d.name AS doctor_name, dept.name AS department_name, " +
             "p.name AS patient_name, p.age AS patient_age, p.gender AS patient_gender, " +
-            "p.id_card AS patient_id_card, w.type AS ward_type, w.location AS ward_location " +
+            "p.id_card AS patient_id_card, ar.ward_id AS ward_id, w.type AS ward_type, " +
+            "w.location AS ward_location, w.cost AS ward_cost, " +
+            "CASE WHEN ar.admission_id IS NULL THEN '未住院' " +
+            "WHEN ar.discharge_date IS NULL THEN '住院中' ELSE '已出院' END AS ward_status " +
             "FROM medical_records mr " +
             "LEFT JOIN doctors d ON mr.doctor_id = d.doctor_id " +
             "LEFT JOIN department dept ON d.department_id = dept.department_id " +
@@ -93,4 +106,7 @@ public interface MedicalRecordMapper extends BaseMapper<MedicalRecord> {
     int updateStatusByAdmissionId(@Param("admissionId") Long admissionId,
                                   @Param("status") String status,
                                   @Param("endAt") java.time.LocalDateTime endAt);
+
+    @Update("UPDATE medical_records SET appointment_id = NULL WHERE appointment_id = #{appointmentId}")
+    int clearAppointmentId(@Param("appointmentId") Long appointmentId);
 }

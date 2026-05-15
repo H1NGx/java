@@ -8,6 +8,8 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Mapper
@@ -70,6 +72,15 @@ public interface MedicationOrderMapper extends BaseMapper<MedicationOrder> {
             "AND status = '待取药' AND pickup_status IN ('未取药', '待取药')")
     int countPendingPickupByPatientId(@Param("patientId") Long patientId);
 
+    @Select("SELECT COALESCE(SUM(od.subtotal), 0) " +
+            "FROM medication_orders mo " +
+            "JOIN order_detail od ON od.order_id = mo.order_id " +
+            "WHERE mo.patient_id = #{patientId} " +
+            "AND mo.order_date BETWEEN #{startAt} AND #{endAt}")
+    BigDecimal sumMedicationCostByPatientBetween(@Param("patientId") Long patientId,
+                                                 @Param("startAt") LocalDateTime startAt,
+                                                 @Param("endAt") LocalDateTime endAt);
+
     @Update("UPDATE medication_orders SET status = #{status} WHERE order_id = #{orderId}")
     void updateStatus(@Param("orderId") Long orderId, @Param("status") String status);
 
@@ -78,6 +89,9 @@ public interface MedicationOrderMapper extends BaseMapper<MedicationOrder> {
     int updateOrderAndPickupStatus(@Param("orderId") Long orderId,
                                    @Param("status") String status,
                                    @Param("pickupStatus") String pickupStatus);
+
+    @Update("UPDATE medication_orders SET appointment_id = NULL WHERE appointment_id = #{appointmentId}")
+    int clearAppointmentId(@Param("appointmentId") Long appointmentId);
 
     @Delete("DELETE FROM medication_orders WHERE patient_id = #{patientId}")
     int deleteByPatientId(@Param("patientId") Long patientId);
