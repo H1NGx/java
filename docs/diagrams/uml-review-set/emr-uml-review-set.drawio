@@ -1,0 +1,172 @@
+<mxfile host="app.diagrams.net" modified="2026-05-15T19:20:00.000Z" agent="Codex" version="24.0.0">
+  <diagram id="entity-class-diagram" name="实体类图">
+    <mxGraphModel dx="1800" dy="1200" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1800" pageHeight="1200" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="title-class" value="电子医疗记录系统 - 实体类图" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=24;fontStyle=1;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="520" height="40" as="geometry"/>
+        </mxCell>
+        <mxCell id="legend-class" value="继承：实线空心三角｜依赖：虚线箭头｜关联：实线｜组合：实心菱形" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8fafc;strokeColor=#cbd5e1;fontSize=13;fontColor=#334155;" vertex="1" parent="1">
+          <mxGeometry x="40" y="70" width="620" height="38" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="cls-user" value="&lt;b&gt;User&lt;/b&gt;&lt;br&gt;+ id: Long&lt;br&gt;+ name: String&lt;br&gt;+ age: Integer&lt;br&gt;+ gender: String&lt;br&gt;+ contact: String&lt;br&gt;+ idCard: String&lt;br&gt;--------------------&lt;br&gt;+ getUserBaseInfo(): User&lt;br&gt;+ updateUserInfo(): Boolean" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingTop=8;fontSize=12;strokeColor=#b91c1c;fillColor=#fff7ed;fontColor=#1f2937;" vertex="1" parent="1">
+          <mxGeometry x="70" y="210" width="260" height="230" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls-doctor" value="&lt;b&gt;Doctor&lt;/b&gt;&lt;br&gt;+ doctorId: Long&lt;br&gt;+ departmentId: Long&lt;br&gt;--------------------&lt;br&gt;+ createMedicalRecord(): Long&lt;br&gt;+ createMedicationOrder(): Long&lt;br&gt;+ queryDailyAppointments(): Page&lt;br&gt;+ queryAllMedicalRecords(): Page&lt;br&gt;+ queryAllMedicationOrders(): Page&lt;br&gt;+ handlePatientAdmission(): Long&lt;br&gt;+ handlePatientDischarge(): Boolean&lt;br&gt;+ bindAccount(): void" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingTop=8;fontSize=12;strokeColor=#b91c1c;fillColor=#ffffff;fontColor=#1f2937;" vertex="1" parent="1">
+          <mxGeometry x="430" y="120" width="330" height="290" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls-patient" value="&lt;b&gt;Patient&lt;/b&gt;&lt;br&gt;+ patientId: Long&lt;br&gt;--------------------&lt;br&gt;+ createAppointment(): Long&lt;br&gt;+ queryMyAppointments(): List&lt;br&gt;+ deleteMyAppointment(): Boolean&lt;br&gt;+ queryMyMedicalRecords(): List&lt;br&gt;+ queryMyMedicationOrders(): List&lt;br&gt;+ cancelAccount(): Boolean&lt;br&gt;+ bindAccount(): void" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingTop=8;fontSize=12;strokeColor=#b91c1c;fillColor=#ffffff;fontColor=#1f2937;" vertex="1" parent="1">
+          <mxGeometry x="430" y="500" width="330" height="270" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls-doctor-account" value="&lt;b&gt;DoctorAccount&lt;/b&gt;&lt;br&gt;+ accountId: Long&lt;br&gt;+ doctorId: Long&lt;br&gt;+ username: String&lt;br&gt;+ password: String&lt;br&gt;+ loginStatus: String&lt;br&gt;--------------------&lt;br&gt;+ verifyPassword(): Boolean&lt;br&gt;+ resetPassword(): Boolean&lt;br&gt;+ updateLoginStatus(): void" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingTop=8;fontSize=12;strokeColor=#b91c1c;fillColor=#ffffff;fontColor=#1f2937;" vertex="1" parent="1">
+          <mxGeometry x="880" y="130" width="290" height="230" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls-patient-account" value="&lt;b&gt;PatientAccount&lt;/b&gt;&lt;br&gt;+ accountId: Long&lt;br&gt;+ patientId: Long&lt;br&gt;+ username: String&lt;br&gt;+ password: String&lt;br&gt;+ loginStatus: String&lt;br&gt;--------------------&lt;br&gt;+ verifyPassword(): Boolean&lt;br&gt;+ resetPassword(): Boolean&lt;br&gt;+ updateLoginStatus(): void" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingTop=8;fontSize=12;strokeColor=#b91c1c;fillColor=#ffffff;fontColor=#1f2937;" vertex="1" parent="1">
+          <mxGeometry x="880" y="520" width="290" height="230" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls-department" value="&lt;b&gt;Department&lt;/b&gt;&lt;br&gt;+ departmentId: Long&lt;br&gt;+ name: String&lt;br&gt;+ location: String&lt;br&gt;+ contact: String&lt;br&gt;--------------------&lt;br&gt;+ getDepartmentList(): List&lt;br&gt;+ getDepartmentById(): Department" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingTop=8;fontSize=12;strokeColor=#b91c1c;fillColor=#ffffff;fontColor=#1f2937;" vertex="1" parent="1">
+          <mxGeometry x="1260" y="120" width="280" height="190" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls-appointment" value="&lt;b&gt;Appointment&lt;/b&gt;&lt;br&gt;+ appointmentId: Long&lt;br&gt;+ patientId: Long&lt;br&gt;+ doctorId: Long&lt;br&gt;+ departmentId: Long&lt;br&gt;+ appointmentDate: Date&lt;br&gt;+ status: String&lt;br&gt;--------------------&lt;br&gt;+ updateStatus(): void&lt;br&gt;+ getAppointmentByPatientId(): List&lt;br&gt;+ getAppointmentByDoctorIdAndDate(): List" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingTop=8;fontSize=12;strokeColor=#b91c1c;fillColor=#ffffff;fontColor=#1f2937;" vertex="1" parent="1">
+          <mxGeometry x="1260" y="390" width="300" height="250" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls-medical-record" value="&lt;b&gt;MedicalRecord&lt;/b&gt;&lt;br&gt;+ recordId: Long&lt;br&gt;+ patientId: Long&lt;br&gt;+ doctorId: Long&lt;br&gt;+ appointmentId: Long&lt;br&gt;+ recordDate: Date&lt;br&gt;+ diagnosis: String&lt;br&gt;+ treatmentPlan: String&lt;br&gt;+ prescriptionContent: String&lt;br&gt;+ admissionId: Long&lt;br&gt;--------------------&lt;br&gt;+ getRecordByPatientId(): List&lt;br&gt;+ getRecordByPatientName(): List" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingTop=8;fontSize=12;strokeColor=#b91c1c;fillColor=#ffffff;fontColor=#1f2937;" vertex="1" parent="1">
+          <mxGeometry x="1260" y="720" width="310" height="290" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls-medication-order" value="&lt;b&gt;MedicationOrder&lt;/b&gt;&lt;br&gt;+ orderId: Long&lt;br&gt;+ patientId: Long&lt;br&gt;+ doctorId: Long&lt;br&gt;+ departmentId: Long&lt;br&gt;+ pharmacyId: Long&lt;br&gt;+ medicalRecordId: Long&lt;br&gt;+ totalPrice: Double&lt;br&gt;+ status: String&lt;br&gt;+ pickupStatus: String&lt;br&gt;--------------------&lt;br&gt;+ calculateTotalPrice(): BigDecimal&lt;br&gt;+ getOrderByPatientId(): List&lt;br&gt;+ getOrderByPatientName(): List" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingTop=8;fontSize=12;strokeColor=#b91c1c;fillColor=#ffffff;fontColor=#1f2937;" vertex="1" parent="1">
+          <mxGeometry x="70" y="830" width="340" height="290" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls-order-detail" value="&lt;b&gt;OrderDetail&lt;/b&gt;&lt;br&gt;+ detailId: Long&lt;br&gt;+ orderId: Long&lt;br&gt;+ medicationId: Long&lt;br&gt;+ quantity: Integer&lt;br&gt;+ subtotal: BigDecimal&lt;br&gt;--------------------&lt;br&gt;+ createOrderDetail(): OrderDetail&lt;br&gt;+ getDetailByOrderId(): List" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingTop=8;fontSize=12;strokeColor=#b91c1c;fillColor=#ffffff;fontColor=#1f2937;" vertex="1" parent="1">
+          <mxGeometry x="520" y="850" width="290" height="210" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls-drug" value="&lt;b&gt;Drug&lt;/b&gt;&lt;br&gt;+ medicationId: Long&lt;br&gt;+ name: String&lt;br&gt;+ price: BigDecimal&lt;br&gt;+ stock: Integer&lt;br&gt;+ specification: String&lt;br&gt;--------------------&lt;br&gt;+ deductStock(): void&lt;br&gt;+ getDrugList(): List&lt;br&gt;+ queryDrugStock(): Integer" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingTop=8;fontSize=12;strokeColor=#b91c1c;fillColor=#ffffff;fontColor=#1f2937;" vertex="1" parent="1">
+          <mxGeometry x="900" y="850" width="280" height="220" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls-pharmacy" value="&lt;b&gt;Pharmacy&lt;/b&gt;&lt;br&gt;+ pharmacyId: Long&lt;br&gt;+ name: String&lt;br&gt;+ location: String&lt;br&gt;+ contact: String&lt;br&gt;--------------------&lt;br&gt;+ getPharmacyList(): List" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingTop=8;fontSize=12;strokeColor=#b91c1c;fillColor=#ffffff;fontColor=#1f2937;" vertex="1" parent="1">
+          <mxGeometry x="70" y="500" width="260" height="170" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls-admission" value="&lt;b&gt;AdmissionRecord&lt;/b&gt;&lt;br&gt;+ admissionId: Long&lt;br&gt;+ patientId: Long&lt;br&gt;+ wardId: Long&lt;br&gt;+ appointmentId: Long&lt;br&gt;+ admissionDate: Date&lt;br&gt;+ dischargeDate: Date&lt;br&gt;+ admissionReason: String&lt;br&gt;+ status: String&lt;br&gt;--------------------&lt;br&gt;+ completeDischarge(): void&lt;br&gt;+ getAdmissionByPatientId(): List" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingTop=8;fontSize=12;strokeColor=#b91c1c;fillColor=#ffffff;fontColor=#1f2937;" vertex="1" parent="1">
+          <mxGeometry x="1430" y="370" width="320" height="280" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls-ward" value="&lt;b&gt;Ward&lt;/b&gt;&lt;br&gt;+ wardId: Long&lt;br&gt;+ type: String&lt;br&gt;+ location: String&lt;br&gt;+ totalCapacity: Integer&lt;br&gt;+ availableBeds: Integer&lt;br&gt;+ cost: BigDecimal&lt;br&gt;--------------------&lt;br&gt;+ occupyBed(): void&lt;br&gt;+ releaseBed(): void&lt;br&gt;+ getAvailableWards(): List" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacingLeft=10;spacingTop=8;fontSize=12;strokeColor=#b91c1c;fillColor=#ffffff;fontColor=#1f2937;" vertex="1" parent="1">
+          <mxGeometry x="1430" y="730" width="300" height="230" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="rel-doctor-user" value="" style="endArrow=block;endFill=0;html=1;rounded=0;strokeColor=#be123c;" edge="1" parent="1" source="cls-doctor" target="cls-user"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="rel-patient-user" value="" style="endArrow=block;endFill=0;html=1;rounded=0;strokeColor=#be123c;" edge="1" parent="1" source="cls-patient" target="cls-user"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="rel-doctor-account" value="1..1" style="endArrow=open;dashed=1;html=1;rounded=0;strokeColor=#be123c;fontSize=12;" edge="1" parent="1" source="cls-doctor" target="cls-doctor-account"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="rel-patient-account" value="1..1" style="endArrow=open;dashed=1;html=1;rounded=0;strokeColor=#be123c;fontSize=12;" edge="1" parent="1" source="cls-patient" target="cls-patient-account"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="rel-dept-doctor" value="1..1 / 1..*" style="endArrow=none;html=1;rounded=0;strokeColor=#374151;fontSize=12;" edge="1" parent="1" source="cls-department" target="cls-doctor"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="rel-patient-appointment" value="1..1 / 0..*" style="endArrow=none;html=1;rounded=0;strokeColor=#374151;fontSize=12;" edge="1" parent="1" source="cls-patient" target="cls-appointment"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="rel-doctor-appointment" value="1..1 / 0..*" style="endArrow=none;html=1;rounded=0;strokeColor=#374151;fontSize=12;" edge="1" parent="1" source="cls-doctor" target="cls-appointment"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="rel-appointment-record" value="1 / 0..1" style="endArrow=none;html=1;rounded=0;strokeColor=#374151;fontSize=12;" edge="1" parent="1" source="cls-appointment" target="cls-medical-record"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="rel-patient-record" value="1..1 / 0..*" style="endArrow=none;html=1;rounded=0;strokeColor=#374151;fontSize=12;" edge="1" parent="1" source="cls-patient" target="cls-medical-record"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="rel-doctor-record" value="1..1 / 0..*" style="endArrow=none;html=1;rounded=0;strokeColor=#374151;fontSize=12;" edge="1" parent="1" source="cls-doctor" target="cls-medical-record"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="rel-patient-order" value="1..1 / 0..*" style="endArrow=none;html=1;rounded=0;strokeColor=#374151;fontSize=12;" edge="1" parent="1" source="cls-patient" target="cls-medication-order"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="rel-doctor-order" value="1..1 / 0..*" style="endArrow=none;html=1;rounded=0;strokeColor=#374151;fontSize=12;" edge="1" parent="1" source="cls-doctor" target="cls-medication-order"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="rel-record-order" value="0..1 / 0..*" style="endArrow=none;html=1;rounded=0;strokeColor=#374151;fontSize=12;" edge="1" parent="1" source="cls-medical-record" target="cls-medication-order"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="rel-pharmacy-order" value="1 / 0..*" style="endArrow=none;html=1;rounded=0;strokeColor=#374151;fontSize=12;" edge="1" parent="1" source="cls-pharmacy" target="cls-medication-order"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="rel-order-detail" value="1 / 1..*" style="startArrow=diamond;startFill=1;endArrow=none;html=1;rounded=0;strokeColor=#374151;fontSize=12;" edge="1" parent="1" source="cls-medication-order" target="cls-order-detail"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="rel-drug-detail" value="1 / 0..*" style="endArrow=none;html=1;rounded=0;strokeColor=#374151;fontSize=12;" edge="1" parent="1" source="cls-drug" target="cls-order-detail"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="rel-patient-admission" value="1..1 / 0..*" style="endArrow=none;html=1;rounded=0;strokeColor=#374151;fontSize=12;" edge="1" parent="1" source="cls-patient" target="cls-admission"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="rel-ward-admission" value="1 / 0..*" style="endArrow=none;html=1;rounded=0;strokeColor=#374151;fontSize=12;" edge="1" parent="1" source="cls-ward" target="cls-admission"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+  <diagram id="appointment-activity-diagram" name="预约活动图">
+    <mxGraphModel dx="1600" dy="1100" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="a0"/>
+        <mxCell id="a1" parent="a0"/>
+        <mxCell id="act-title" value="患者预约挂号活动图" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=24;fontStyle=1;fontColor=#111827;" vertex="1" parent="a1"><mxGeometry x="40" y="20" width="420" height="40" as="geometry"/></mxCell>
+        <mxCell id="act-start" value="" style="ellipse;html=1;aspect=fixed;fillColor=#111827;strokeColor=#111827;" vertex="1" parent="a1"><mxGeometry x="760" y="80" width="28" height="28" as="geometry"/></mxCell>
+        <mxCell id="act-login" value="患者登录系统" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eff6ff;strokeColor=#2563eb;fontSize=15;" vertex="1" parent="a1"><mxGeometry x="650" y="140" width="250" height="60" as="geometry"/></mxCell>
+        <mxCell id="act-auth" value="登录是否成功？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff7ed;strokeColor=#f97316;fontSize=15;" vertex="1" parent="a1"><mxGeometry x="685" y="240" width="180" height="110" as="geometry"/></mxCell>
+        <mxCell id="act-fail" value="提示账号或密码错误" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fef2f2;strokeColor=#dc2626;fontSize=15;" vertex="1" parent="a1"><mxGeometry x="360" y="265" width="230" height="60" as="geometry"/></mxCell>
+        <mxCell id="act-dept" value="选择科室" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eff6ff;strokeColor=#2563eb;fontSize=15;" vertex="1" parent="a1"><mxGeometry x="650" y="390" width="250" height="60" as="geometry"/></mxCell>
+        <mxCell id="act-doctor" value="选择医生与预约日期" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eff6ff;strokeColor=#2563eb;fontSize=15;" vertex="1" parent="a1"><mxGeometry x="650" y="500" width="250" height="60" as="geometry"/></mxCell>
+        <mxCell id="act-submit" value="提交预约申请" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eff6ff;strokeColor=#2563eb;fontSize=15;" vertex="1" parent="a1"><mxGeometry x="650" y="610" width="250" height="60" as="geometry"/></mxCell>
+        <mxCell id="act-check" value="校验医生、科室、日期与冲突" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ecfeff;strokeColor=#0891b2;fontSize=15;" vertex="1" parent="a1"><mxGeometry x="650" y="720" width="250" height="70" as="geometry"/></mxCell>
+        <mxCell id="act-available" value="是否可预约？" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff7ed;strokeColor=#f97316;fontSize=15;" vertex="1" parent="a1"><mxGeometry x="685" y="830" width="180" height="110" as="geometry"/></mxCell>
+        <mxCell id="act-reject" value="返回失败原因" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fef2f2;strokeColor=#dc2626;fontSize=15;" vertex="1" parent="a1"><mxGeometry x="360" y="855" width="230" height="60" as="geometry"/></mxCell>
+        <mxCell id="act-save" value="创建 Appointment 记录" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f0fdf4;strokeColor=#16a34a;fontSize=15;" vertex="1" parent="a1"><mxGeometry x="960" y="855" width="250" height="60" as="geometry"/></mxCell>
+        <mxCell id="act-result" value="显示预约成功结果" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f0fdf4;strokeColor=#16a34a;fontSize=15;" vertex="1" parent="a1"><mxGeometry x="960" y="970" width="250" height="60" as="geometry"/></mxCell>
+        <mxCell id="act-end" value="" style="ellipse;html=1;shape=doubleEllipse;aspect=fixed;fillColor=#ffffff;strokeColor=#111827;strokeWidth=3;" vertex="1" parent="a1"><mxGeometry x="1070" y="1060" width="34" height="34" as="geometry"/></mxCell>
+
+        <mxCell id="ae1" value="" style="endArrow=block;html=1;rounded=0;strokeColor=#374151;" edge="1" parent="a1" source="act-start" target="act-login"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ae2" value="" style="endArrow=block;html=1;rounded=0;strokeColor=#374151;" edge="1" parent="a1" source="act-login" target="act-auth"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ae3" value="否" style="endArrow=block;html=1;rounded=0;strokeColor=#374151;fontSize=13;" edge="1" parent="a1" source="act-auth" target="act-fail"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ae4" value="是" style="endArrow=block;html=1;rounded=0;strokeColor=#374151;fontSize=13;" edge="1" parent="a1" source="act-auth" target="act-dept"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ae5" value="" style="endArrow=block;html=1;rounded=0;strokeColor=#374151;" edge="1" parent="a1" source="act-dept" target="act-doctor"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ae6" value="" style="endArrow=block;html=1;rounded=0;strokeColor=#374151;" edge="1" parent="a1" source="act-doctor" target="act-submit"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ae7" value="" style="endArrow=block;html=1;rounded=0;strokeColor=#374151;" edge="1" parent="a1" source="act-submit" target="act-check"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ae8" value="" style="endArrow=block;html=1;rounded=0;strokeColor=#374151;" edge="1" parent="a1" source="act-check" target="act-available"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ae9" value="否" style="endArrow=block;html=1;rounded=0;strokeColor=#374151;fontSize=13;" edge="1" parent="a1" source="act-available" target="act-reject"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ae10" value="是" style="endArrow=block;html=1;rounded=0;strokeColor=#374151;fontSize=13;" edge="1" parent="a1" source="act-available" target="act-save"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ae11" value="" style="endArrow=block;html=1;rounded=0;strokeColor=#374151;" edge="1" parent="a1" source="act-save" target="act-result"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="ae12" value="" style="endArrow=block;html=1;rounded=0;strokeColor=#374151;" edge="1" parent="a1" source="act-result" target="act-end"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+  <diagram id="doctor-prescription-sequence" name="医生开处方顺序图">
+    <mxGraphModel dx="1700" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1700" pageHeight="1000" math="0" shadow="0">
+      <root>
+        <mxCell id="s0"/>
+        <mxCell id="s1" parent="s0"/>
+        <mxCell id="seq-title" value="医生开处方顺序图" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=24;fontStyle=1;fontColor=#111827;" vertex="1" parent="s1"><mxGeometry x="40" y="20" width="420" height="40" as="geometry"/></mxCell>
+        <mxCell id="lifeline-doctor" value="医生" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#eff6ff;strokeColor=#2563eb;fontSize=14;fontStyle=1;" vertex="1" parent="s1"><mxGeometry x="80" y="90" width="140" height="50" as="geometry"/></mxCell>
+        <mxCell id="lifeline-page" value="DoctorTreatmentArrangementPage" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#eff6ff;strokeColor=#2563eb;fontSize=14;fontStyle=1;" vertex="1" parent="s1"><mxGeometry x="310" y="90" width="230" height="50" as="geometry"/></mxCell>
+        <mxCell id="lifeline-controller" value="DoctorController" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ecfeff;strokeColor=#0891b2;fontSize=14;fontStyle=1;" vertex="1" parent="s1"><mxGeometry x="650" y="90" width="180" height="50" as="geometry"/></mxCell>
+        <mxCell id="lifeline-service" value="DoctorTreatmentService" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ecfeff;strokeColor=#0891b2;fontSize=14;fontStyle=1;" vertex="1" parent="s1"><mxGeometry x="930" y="90" width="210" height="50" as="geometry"/></mxCell>
+        <mxCell id="lifeline-mapper" value="MedicalRecordMapper" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f0fdf4;strokeColor=#16a34a;fontSize=14;fontStyle=1;" vertex="1" parent="s1"><mxGeometry x="1240" y="90" width="200" height="50" as="geometry"/></mxCell>
+        <mxCell id="lifeline-db" value="MySQL" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f0fdf4;strokeColor=#16a34a;fontSize=14;fontStyle=1;" vertex="1" parent="s1"><mxGeometry x="1530" y="90" width="120" height="50" as="geometry"/></mxCell>
+
+        <mxCell id="life-doctor" value="" style="endArrow=none;dashed=1;html=1;rounded=0;strokeColor=#94a3b8;" edge="1" parent="s1"><mxGeometry relative="1" as="geometry"><mxPoint x="150" y="140" as="sourcePoint"/><mxPoint x="150" y="900" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="life-page" value="" style="endArrow=none;dashed=1;html=1;rounded=0;strokeColor=#94a3b8;" edge="1" parent="s1"><mxGeometry relative="1" as="geometry"><mxPoint x="425" y="140" as="sourcePoint"/><mxPoint x="425" y="900" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="life-controller" value="" style="endArrow=none;dashed=1;html=1;rounded=0;strokeColor=#94a3b8;" edge="1" parent="s1"><mxGeometry relative="1" as="geometry"><mxPoint x="740" y="140" as="sourcePoint"/><mxPoint x="740" y="900" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="life-service" value="" style="endArrow=none;dashed=1;html=1;rounded=0;strokeColor=#94a3b8;" edge="1" parent="s1"><mxGeometry relative="1" as="geometry"><mxPoint x="1035" y="140" as="sourcePoint"/><mxPoint x="1035" y="900" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="life-mapper" value="" style="endArrow=none;dashed=1;html=1;rounded=0;strokeColor=#94a3b8;" edge="1" parent="s1"><mxGeometry relative="1" as="geometry"><mxPoint x="1340" y="140" as="sourcePoint"/><mxPoint x="1340" y="900" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="life-db" value="" style="endArrow=none;dashed=1;html=1;rounded=0;strokeColor=#94a3b8;" edge="1" parent="s1"><mxGeometry relative="1" as="geometry"><mxPoint x="1590" y="140" as="sourcePoint"/><mxPoint x="1590" y="900" as="targetPoint"/></mxGeometry></mxCell>
+
+        <mxCell id="act-page" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#2563eb;" vertex="1" parent="s1"><mxGeometry x="415" y="205" width="20" height="420" as="geometry"/></mxCell>
+        <mxCell id="act-controller" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#cffafe;strokeColor=#0891b2;" vertex="1" parent="s1"><mxGeometry x="730" y="290" width="20" height="250" as="geometry"/></mxCell>
+        <mxCell id="act-service" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#cffafe;strokeColor=#0891b2;" vertex="1" parent="s1"><mxGeometry x="1025" y="350" width="20" height="170" as="geometry"/></mxCell>
+        <mxCell id="act-mapper" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#16a34a;" vertex="1" parent="s1"><mxGeometry x="1330" y="420" width="20" height="70" as="geometry"/></mxCell>
+
+        <mxCell id="seq-m1" value="点击写处方" style="endArrow=block;html=1;rounded=0;strokeColor=#374151;fontSize=13;" edge="1" parent="s1"><mxGeometry relative="1" as="geometry"><mxPoint x="150" y="210" as="sourcePoint"/><mxPoint x="415" y="210" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="seq-m2" value="展示处方表单" style="endArrow=open;dashed=1;html=1;rounded=0;strokeColor=#64748b;fontSize=13;" edge="1" parent="s1"><mxGeometry relative="1" as="geometry"><mxPoint x="415" y="250" as="sourcePoint"/><mxPoint x="150" y="250" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="seq-m3" value="提交处方数据" style="endArrow=block;html=1;rounded=0;strokeColor=#374151;fontSize=13;" edge="1" parent="s1"><mxGeometry relative="1" as="geometry"><mxPoint x="150" y="300" as="sourcePoint"/><mxPoint x="415" y="300" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="seq-m4" value="POST /api/doctor/prescriptions" style="endArrow=block;html=1;rounded=0;strokeColor=#374151;fontSize=13;" edge="1" parent="s1"><mxGeometry relative="1" as="geometry"><mxPoint x="435" y="330" as="sourcePoint"/><mxPoint x="730" y="330" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="seq-m5" value="校验会话与医生身份" style="endArrow=block;html=1;rounded=0;strokeColor=#374151;fontSize=13;" edge="1" parent="s1"><mxGeometry relative="1" as="geometry"><mxPoint x="750" y="380" as="sourcePoint"/><mxPoint x="1025" y="380" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="seq-m6" value="createMedicalRecord()" style="endArrow=block;html=1;rounded=0;strokeColor=#374151;fontSize=13;" edge="1" parent="s1"><mxGeometry relative="1" as="geometry"><mxPoint x="1045" y="430" as="sourcePoint"/><mxPoint x="1330" y="430" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="seq-m7" value="insert medical_records" style="endArrow=block;html=1;rounded=0;strokeColor=#374151;fontSize=13;" edge="1" parent="s1"><mxGeometry relative="1" as="geometry"><mxPoint x="1350" y="470" as="sourcePoint"/><mxPoint x="1590" y="470" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="seq-m8" value="recordId" style="endArrow=open;dashed=1;html=1;rounded=0;strokeColor=#64748b;fontSize=13;" edge="1" parent="s1"><mxGeometry relative="1" as="geometry"><mxPoint x="1590" y="520" as="sourcePoint"/><mxPoint x="1045" y="520" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="seq-m9" value="ActionResult(success)" style="endArrow=open;dashed=1;html=1;rounded=0;strokeColor=#64748b;fontSize=13;" edge="1" parent="s1"><mxGeometry relative="1" as="geometry"><mxPoint x="1025" y="590" as="sourcePoint"/><mxPoint x="435" y="590" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="seq-m10" value="刷新就诊安排并提示成功" style="endArrow=open;dashed=1;html=1;rounded=0;strokeColor=#64748b;fontSize=13;" edge="1" parent="s1"><mxGeometry relative="1" as="geometry"><mxPoint x="415" y="650" as="sourcePoint"/><mxPoint x="150" y="650" as="targetPoint"/></mxGeometry></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+  <diagram id="deployment-diagram" name="部署图">
+    <mxGraphModel dx="1500" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1500" pageHeight="900" math="0" shadow="0">
+      <root>
+        <mxCell id="d0"/>
+        <mxCell id="d1" parent="d0"/>
+        <mxCell id="dep-title" value="电子医疗记录系统 - 部署图" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=24;fontStyle=1;fontColor=#111827;" vertex="1" parent="d1"><mxGeometry x="40" y="20" width="450" height="40" as="geometry"/></mxCell>
+        <mxCell id="node-browser" value="&lt;&lt;device&gt;&gt;&lt;br&gt;&lt;b&gt;用户浏览器&lt;/b&gt;&lt;br&gt;Chrome / Edge&lt;br&gt;运行 Vue 3 前端" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eff6ff;strokeColor=#2563eb;fontSize=15;" vertex="1" parent="d1"><mxGeometry x="80" y="180" width="260" height="140" as="geometry"/></mxCell>
+        <mxCell id="node-frontend" value="&lt;&lt;artifact&gt;&gt;&lt;br&gt;&lt;b&gt;Vue 3 + Vite&lt;/b&gt;&lt;br&gt;Element Plus&lt;br&gt;Router / Pinia / Axios" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#2563eb;fontSize=15;" vertex="1" parent="d1"><mxGeometry x="460" y="160" width="300" height="170" as="geometry"/></mxCell>
+        <mxCell id="node-backend" value="&lt;&lt;executionEnvironment&gt;&gt;&lt;br&gt;&lt;b&gt;Spring Boot 3 应用&lt;/b&gt;&lt;br&gt;Spring Web&lt;br&gt;MyBatis Plus&lt;br&gt;Spring Session" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ecfeff;strokeColor=#0891b2;fontSize=15;" vertex="1" parent="d1"><mxGeometry x="880" y="150" width="330" height="190" as="geometry"/></mxCell>
+        <mxCell id="node-mysql" value="&lt;&lt;database&gt;&gt;&lt;br&gt;&lt;b&gt;MySQL&lt;/b&gt;&lt;br&gt;emr 数据库&lt;br&gt;业务表与初始化数据" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f0fdf4;strokeColor=#16a34a;fontSize=15;" vertex="1" parent="d1"><mxGeometry x="880" y="510" width="300" height="150" as="geometry"/></mxCell>
+        <mxCell id="node-redis" value="&lt;&lt;database&gt;&gt;&lt;br&gt;&lt;b&gt;Redis&lt;/b&gt;&lt;br&gt;Session 存储&lt;br&gt;登录态维护" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff7ed;strokeColor=#f97316;fontSize=15;" vertex="1" parent="d1"><mxGeometry x="1240" y="510" width="240" height="150" as="geometry"/></mxCell>
+        <mxCell id="dep-e1" value="HTTP 页面访问" style="endArrow=block;html=1;rounded=0;strokeColor=#374151;fontSize=13;" edge="1" parent="d1" source="node-browser" target="node-frontend"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="dep-e2" value="Axios /api 请求" style="endArrow=block;html=1;rounded=0;strokeColor=#374151;fontSize=13;" edge="1" parent="d1" source="node-frontend" target="node-backend"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="dep-e3" value="JDBC / MyBatis Plus" style="endArrow=block;html=1;rounded=0;strokeColor=#374151;fontSize=13;" edge="1" parent="d1" source="node-backend" target="node-mysql"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="dep-e4" value="Spring Session" style="endArrow=block;html=1;rounded=0;strokeColor=#374151;fontSize=13;" edge="1" parent="d1" source="node-backend" target="node-redis"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
