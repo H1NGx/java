@@ -23,7 +23,7 @@
                 <th class="t2">病人名称</th>
                 <th class="t4">预约时间</th>
                 <th class="t4">住院状态</th>
-                <th class="t4">操作</th>
+                <th class="t4 action-col appointment-action-col">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -33,17 +33,19 @@
                 <th class="t2">{{ appt.patientName || appt.patientId }}</th>
                 <th class="t4">{{ formatDate(appt.appointmentDate || appt.appointmentTime) }}</th>
                 <th class="t4">{{ statusLabel(appt) }}</th>
-                <th class="t4">
-                  <button
-                    type="button"
-                    class="button"
-                    :disabled="appt.status !== '住院中'"
-                    @click="handleDischarge(appt)"
-                  >
-                    出院
-                  </button>
-                  <button type="button" class="button" @click="openPrescriptionDialog(appt)">写处方</button>
-                  <button type="button" class="button" @click="openOrderDialog(appt)">创建药品订单</button>
+                <th class="t4 action-col appointment-action-col">
+                  <div class="table-actions appointment-actions">
+                    <button
+                      type="button"
+                      class="button compact-action"
+                      :disabled="appt.status !== '住院中'"
+                      @click="handleDischarge(appt)"
+                    >
+                      出院
+                    </button>
+                    <button type="button" class="button compact-action" @click="openPrescriptionDialog(appt)">写处方</button>
+                    <button type="button" class="button compact-action wide-action" @click="openOrderDialog(appt)">创建药品订单</button>
+                  </div>
                 </th>
               </tr>
               <tr v-if="!loading && appointments.length === 0">
@@ -59,17 +61,20 @@
     </div>
 
     <div v-if="prescriptionVisible" class="legacy-modal" @click.self="prescriptionVisible = false">
-      <div class="popup">
+      <div class="popup prescription-popup">
         <button type="button" class="close" @click="prescriptionVisible = false">&times;</button>
-        <form id="prescribe-form" @submit.prevent="submitPrescription">
-          <p><strong>当前患者：</strong><span>{{ currentAppointment.patientName }}</span></p>
+        <form id="prescribe-form" class="prescription-form" @submit.prevent="submitPrescription">
+          <div class="modal-form-header">
+            <strong>当前患者：</strong>
+            <span>{{ currentAppointment.patientName }}</span>
+          </div>
 
-          <label class="checkbox-line">
+          <label class="checkbox-line prescription-checkbox">
             <input v-model="prescriptionForm.needAdmission" type="checkbox">
             是否住院
           </label>
 
-          <div v-if="prescriptionForm.needAdmission">
+          <div v-if="prescriptionForm.needAdmission" class="form-field">
             <label>病房</label>
             <select v-model="prescriptionForm.wardId" required>
               <option disabled value="">请选择病房</option>
@@ -79,11 +84,15 @@
             </select>
           </div>
 
-          <label>处方内容</label>
-          <input v-model.trim="prescriptionForm.diagnosis" type="text" required placeholder="请输入处方内容">
+          <div class="form-field">
+            <label>处方内容</label>
+            <input v-model.trim="prescriptionForm.diagnosis" type="text" required placeholder="请输入处方内容">
+          </div>
 
-          <label>治疗方案</label>
-          <textarea v-model.trim="prescriptionForm.treatmentPlan" rows="3" placeholder="请输入治疗方案"></textarea>
+          <div class="form-field">
+            <label>治疗方案</label>
+            <textarea v-model.trim="prescriptionForm.treatmentPlan" rows="4" placeholder="请输入治疗方案"></textarea>
+          </div>
 
           <button type="submit" class="btn-action" :disabled="submittingPrescription">
             {{ submittingPrescription ? '提交中...' : '提交处方' }}

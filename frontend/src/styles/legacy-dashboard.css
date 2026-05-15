@@ -310,6 +310,63 @@ a {
   width: 120px;
 }
 
+.legacy-workspace .action-col {
+  width: 210px;
+  min-width: 210px;
+  text-align: center;
+}
+
+.legacy-workspace .appointment-action-col {
+  width: 190px;
+  min-width: 190px;
+}
+
+.legacy-workspace .order-action-col {
+  width: 180px;
+  min-width: 180px;
+}
+
+.legacy-workspace .table-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.legacy-workspace .appointment-actions {
+  width: 148px;
+  margin: 0 auto;
+}
+
+.legacy-workspace .order-actions {
+  width: 128px;
+  margin: 0 auto;
+}
+
+.legacy-workspace .compact-action {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+
+.legacy-workspace .wide-action {
+  width: 100%;
+}
+
+.legacy-workspace .action-muted {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 36px;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
 .legacy-workspace .appointments-scroll,
 .legacy-workspace .table-scroll {
   overflow-y: auto;
@@ -463,13 +520,39 @@ a {
 .legacy-workspace .profile-form {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
   margin-bottom: 14px;
+}
+
+.legacy-workspace .profile-form .frame {
+  flex: 1 1 220px;
+}
+
+.legacy-workspace .profile-form .button,
+.legacy-workspace .profile-form .button1 {
+  flex: 0 0 auto;
+}
+
+.legacy-workspace .profile-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 6px;
+  padding-top: 6px;
 }
 
 .legacy-workspace .off {
   display: flex;
   justify-content: flex-end;
+}
+
+.legacy-workspace .danger-action {
+  background: linear-gradient(to right, #ef4444, #f97316);
+}
+
+.legacy-workspace .secondary-action {
+  background: linear-gradient(to right, #2563eb, #06b6d4);
 }
 
 .legacy-modal {
@@ -584,6 +667,7 @@ a {
 }
 
 .legacy-modal .popup {
+  position: relative;
   width: min(640px, 92vw);
   padding: 25px 35px;
   border-radius: 12px;
@@ -591,10 +675,35 @@ a {
   box-shadow: 0 15px 35px rgba(0, 0, 0, 0.2);
 }
 
+.legacy-modal .prescription-popup {
+  width: min(760px, 92vw);
+  padding: 28px 36px;
+}
+
 .legacy-modal .popup form {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.legacy-modal .prescription-form {
+  gap: 16px;
+}
+
+.legacy-modal .modal-form-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e2e8f0;
+  color: #334155;
+  font-size: 16px;
+}
+
+.legacy-modal .form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .legacy-modal .popup label {
@@ -608,8 +717,21 @@ a {
   gap: 8px;
 }
 
+.legacy-modal .prescription-checkbox {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: 18px auto;
+  justify-content: start;
+  width: 100%;
+  min-height: 28px;
+  line-height: 28px;
+  white-space: nowrap;
+}
+
 .legacy-modal .checkbox-line input {
   width: auto;
+  flex: 0 0 auto;
+  margin: 0;
 }
 
 .legacy-modal .popup input,

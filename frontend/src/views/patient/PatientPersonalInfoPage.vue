@@ -22,12 +22,12 @@
           <input v-model="passwordForm.oldPassword" type="password" placeholder="原密码" name="old_password" class="frame">
           <input v-model="passwordForm.newPassword" type="password" placeholder="新的密码" name="password" class="frame">
           <input type="submit" value="提交更改" class="button1">
-          <input type="button" value="登出" class="button1" @click="handleLogout">
         </form>
 
-        <form class="off" @submit.prevent>
-          <button type="button" class="button1" @click="showDeleteDialog">注销账号</button>
-        </form>
+        <div class="profile-actions">
+          <button type="button" class="button1 secondary-action" @click="handleLogout">登出</button>
+          <button type="button" class="button1 danger-action" @click="showDeleteDialog">注销账号</button>
+        </div>
       </div>
       <div v-else class="d_information">
         <p>加载中...</p>

@@ -25,7 +25,7 @@
                 <th class="t2">医生名称</th>
                 <th class="t4">订单日期</th>
                 <th class="t2">状态</th>
-                <th class="t4">操作</th>
+                <th class="t4 action-col order-action-col">操作</th>
               </tr>
             </thead>
             <tbody>
@@ -35,17 +35,18 @@
                 <td class="t2">{{ order.doctorName || order.doctorId }}</td>
                 <td class="t4">{{ formatDate(order.orderDate) }}</td>
                 <td class="t2">{{ order.status || '待取药' }}</td>
-                <td class="t4">
-                  <button class="button view-order-btn" @click="showOrderDetail(order.orderId)">订单详情</button>
-                  <button
-                    v-if="canCancel(order)"
-                    class="button cancel-order-btn"
-                    style="margin-left: 8px;"
-                    @click="cancelOrder(order)"
-                  >
-                    取消订单
-                  </button>
-                  <span v-else style="margin-left: 8px; color: #888;">无法取消</span>
+                <td class="t4 action-col order-action-col">
+                  <div class="table-actions order-actions">
+                    <button class="button compact-action view-order-btn" @click="showOrderDetail(order.orderId)">订单详情</button>
+                    <button
+                      v-if="canCancel(order)"
+                      class="button compact-action cancel-order-btn"
+                      @click="cancelOrder(order)"
+                    >
+                      取消订单
+                    </button>
+                    <span v-else class="action-muted">无法取消</span>
+                  </div>
                 </td>
               </tr>
               <tr v-if="!loading && orders.length === 0">
