@@ -207,16 +207,16 @@
   top: 23%;
   left: 50%;
   display: flex;
-  width: 600px;
+  width: min(760px, calc(100% - 48px));
   height: 240px;
   justify-content: center;
-  gap: 40px;
+  gap: 26px;
   transform: translateX(-50%);
 }
 
 .legacy-role-card {
-  width: 230px;
-  height: 230px;
+  flex: 0 0 220px;
+  height: 220px;
   overflow: hidden;
   border-radius: 15px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
@@ -236,6 +236,10 @@
 
 .legacy-role-card.doctor {
   background: linear-gradient(135deg, #72b1e4, #92c1e4);
+}
+
+.legacy-role-card.admin {
+  background: linear-gradient(135deg, #1a5fb4, #5b8def);
 }
 
 .legacy-role-card-content {
@@ -281,6 +285,12 @@
   background-image:
     linear-gradient(180deg, rgba(118, 179, 232, 0.65), rgba(72, 139, 226, 0.75)),
     url("/legacy/img/医生blur.jpg");
+}
+
+.legacy-auth-main.admin {
+  background-image:
+    linear-gradient(180deg, rgba(26, 95, 180, 0.7), rgba(46, 68, 120, 0.78)),
+    url("/legacy/img/室内摄影.jpg");
 }
 
 .legacy-auth-card {

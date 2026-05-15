@@ -25,6 +25,7 @@ public class AuthController {
     private final DepartmentMapper departmentMapper;
     private final DoctorMapper doctorMapper;
     private final PatientMapper patientMapper;
+    private final AdminAccountMapper adminAccountMapper;
 
     @PostMapping("/doctor/login")
     public ActionResult doctorLogin(@RequestBody LoginDTO dto, HttpSession session) {
@@ -44,6 +45,17 @@ public class AuthController {
         if (result.isSuccess()) {
             session.setAttribute("userId", ((Patient) result.getPayload().get("user")).getPatientId());
             session.setAttribute("role", "patient");
+        }
+        return result;
+    }
+
+    @PostMapping("/admin/login")
+    public ActionResult adminLogin(@RequestBody LoginDTO dto, HttpSession session) {
+        dto.setRole("admin");
+        ActionResult result = loginController.verifyLoginInfo(dto);
+        if (result.isSuccess()) {
+            session.setAttribute("userId", ((AdminAccount) result.getPayload().get("user")).getAccountId());
+            session.setAttribute("role", "admin");
         }
         return result;
     }
@@ -86,13 +98,17 @@ public class AuthController {
     public ActionResult getUserInfo(HttpSession session) {
         Long userId = (Long) session.getAttribute("userId");
         String role = (String) session.getAttribute("role");
-        if (userId == null) return ActionResult.fail("未登录");
+        if (userId == null || role == null) return ActionResult.fail("未登录");
         if ("doctor".equals(role)) {
             Doctor doctor = doctorMapper.getByDoctorId(userId);
             return ActionResult.ok("ok", Map.of("user", doctor, "role", "doctor"));
-        } else {
+        } else if ("patient".equals(role)) {
             Patient patient = patientMapper.getByPatientId(userId);
             return ActionResult.ok("ok", Map.of("user", patient, "role", "patient"));
+        } else if ("admin".equals(role)) {
+            AdminAccount admin = adminAccountMapper.selectById(userId);
+            return ActionResult.ok("ok", Map.of("user", admin, "role", "admin"));
         }
+        return ActionResult.fail("用户角色不正确");
     }
 }

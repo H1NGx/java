@@ -65,6 +65,13 @@ const routes = [
     name: 'PatientPersonalInfoPage',
     component: () => import('../views/patient/PatientPersonalInfoPage.vue'),
     meta: { requiresAuth: true, role: 'patient' }
+  },
+  // 管理员端
+  {
+    path: '/admin/dashboard',
+    name: 'AdminDashboardPage',
+    component: () => import('../views/admin/AdminDashboardPage.vue'),
+    meta: { requiresAuth: true, role: 'admin' }
   }
 ]
 

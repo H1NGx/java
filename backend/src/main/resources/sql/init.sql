@@ -17,6 +17,7 @@ DROP TABLE IF EXISTS appointments;
 DROP TABLE IF EXISTS admission_records;
 DROP TABLE IF EXISTS d_account;
 DROP TABLE IF EXISTS p_account;
+DROP TABLE IF EXISTS admin_account;
 DROP TABLE IF EXISTS doctors;
 DROP TABLE IF EXISTS patients;
 DROP TABLE IF EXISTS wards;
@@ -129,6 +130,14 @@ CREATE TABLE p_account (
     password VARCHAR(100) NOT NULL,
     login_status VARCHAR(20) DEFAULT '未登录',
     CONSTRAINT fk_p_account_patient FOREIGN KEY (patient_id) REFERENCES patients(patient_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE admin_account (
+    account_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(50) NOT NULL UNIQUE,
+    password VARCHAR(100) NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    login_status VARCHAR(20) DEFAULT '未登录'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE medication_orders (
@@ -614,6 +623,9 @@ INSERT INTO p_account (account_id, patient_id, username, password, login_status)
 (19, 19, '19', '999999', '未登录'),
 (20, 20, '20', '594849', '未登录');
 
+INSERT INTO admin_account (account_id, username, password, name, login_status) VALUES
+(1, 'admin', '123456', '系统管理员', '未登录');
+
 INSERT INTO medication_orders (order_id, patient_id, doctor_id, department_id, pharmacy_id, appointment_id, medical_record_id, order_date, order_price, total_price, status, pickup_status) VALUES
 (1, 1, 1, 1, 1, NULL, NULL, '2026-01-01 00:00:00', 42, 42, '待取药', '未取药'),
 (2, 2, 1, 1, 2, NULL, NULL, '2026-02-02 00:00:00', 32.8, 32.8, '待取药', '未取药'),
@@ -786,6 +798,7 @@ ALTER TABLE patients AUTO_INCREMENT = 101;
 ALTER TABLE medications AUTO_INCREMENT = 101;
 ALTER TABLE pharmacies AUTO_INCREMENT = 101;
 ALTER TABLE doctors AUTO_INCREMENT = 101;
+ALTER TABLE admin_account AUTO_INCREMENT = 101;
 ALTER TABLE admission_records AUTO_INCREMENT = 101;
 ALTER TABLE appointments AUTO_INCREMENT = 101;
 ALTER TABLE medication_orders AUTO_INCREMENT = 101;

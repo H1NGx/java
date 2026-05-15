@@ -67,6 +67,12 @@
             <span>医生入口</span>
           </div>
         </div>
+        <div class="legacy-role-card admin" @click="jumpLogin('admin')">
+          <div class="legacy-role-card-content">
+            <img src="/legacy/img/个人.png" alt="管理员入口">
+            <span>管理员入口</span>
+          </div>
+        </div>
       </section>
     </main>
 

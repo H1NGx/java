@@ -18,6 +18,7 @@ public class LoginController {
 
     private final DoctorAccountMapper doctorAccountMapper;
     private final PatientAccountMapper patientAccountMapper;
+    private final AdminAccountMapper adminAccountMapper;
     private final DoctorMapper doctorMapper;
     private final PatientMapper patientMapper;
 
@@ -29,12 +30,17 @@ public class LoginController {
             return ActionResult.fail("用户名或密码不能为空");
         }
 
-        Long userId;
-        try {
-            userId = Long.parseLong(dto.getUsername());
-        } catch (NumberFormatException e) {
-            return ActionResult.fail("用户名格式不正确");
+        if ("admin".equals(dto.getRole())) {
+            AdminAccount account = adminAccountMapper.getByUsername(dto.getUsername());
+            if (account == null) return ActionResult.fail("用户不存在");
+            if (!account.verifyPassword(dto.getPassword())) return ActionResult.fail("密码错误");
+            account.updateLoginStatus("已登录");
+            adminAccountMapper.updateLoginStatus(account.getAccountId(), "已登录");
+            return ActionResult.ok("登录成功", Map.of("user", account, "role", "admin"));
         }
+
+        Long userId = parseNumericUsername(dto.getUsername());
+        if (userId == null) return ActionResult.fail("用户名格式不正确");
 
         if ("doctor".equals(dto.getRole())) {
             DoctorAccount account = doctorAccountMapper.getByDoctorId(userId);
@@ -62,16 +68,28 @@ public class LoginController {
     public Object getBaseInfo(Long userId, String role) {
         if ("doctor".equals(role)) {
             return doctorMapper.getByDoctorId(userId);
-        } else {
+        } else if ("patient".equals(role)) {
             return patientMapper.getByPatientId(userId);
+        } else {
+            return adminAccountMapper.selectById(userId);
         }
     }
 
     public void updateLoginStatus(Long userId, String role, String status) {
         if ("doctor".equals(role)) {
             doctorAccountMapper.updateLoginStatus(userId, status);
-        } else {
+        } else if ("patient".equals(role)) {
             patientAccountMapper.updateLoginStatus(userId, status);
+        } else if ("admin".equals(role)) {
+            adminAccountMapper.updateLoginStatus(userId, status);
+        }
+    }
+
+    private Long parseNumericUsername(String username) {
+        try {
+            return Long.parseLong(username);
+        } catch (NumberFormatException e) {
+            return null;
         }
     }
 }
