@@ -12,7 +12,7 @@
       .class-name { font: 700 16px "Segoe UI", Arial, sans-serif; fill: #0f172a; }
       .member { font: 13px Consolas, "Courier New", monospace; fill: #1f2937; }
       .section-line { stroke: #94a3b8; stroke-width: 1; }
-      .rel { fill: none; stroke: #4b5563; stroke-width: 1.5; marker-end: url(#arrow); }
+      .rel { fill: none; stroke: #4b5563; stroke-width: 1.5; }
       .label { font: 12px "Segoe UI", Arial, sans-serif; fill: #374151; }
       .cardinal { font: 12px "Segoe UI", Arial, sans-serif; fill: #111827; font-weight: 600; }
     </style>

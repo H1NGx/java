@@ -47,58 +47,58 @@
           <mxGeometry x="910" y="790" width="250" height="170" as="geometry"/>
         </mxCell>
 
-        <mxCell id="rDepartmentDoctor" value="manages" style="endArrow=block;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="department" target="doctor">
+        <mxCell id="rDepartmentDoctor" value="manages" style="endArrow=none;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="department" target="doctor">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="rDepartmentAppointment" value="selectedFor" style="endArrow=block;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="department" target="appointment">
+        <mxCell id="rDepartmentAppointment" value="selectedFor" style="endArrow=none;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="department" target="appointment">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="rDepartmentOrder" value="belongsTo" style="endArrow=block;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="department" target="medicationOrder">
+        <mxCell id="rDepartmentOrder" value="belongsTo" style="endArrow=none;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="department" target="medicationOrder">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="rPatientAppointment" value="creates" style="endArrow=block;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="patient" target="appointment">
+        <mxCell id="rPatientAppointment" value="creates" style="endArrow=none;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="patient" target="appointment">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="rDoctorAppointment" value="handles" style="endArrow=block;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="doctor" target="appointment">
+        <mxCell id="rDoctorAppointment" value="handles" style="endArrow=none;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="doctor" target="appointment">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="rPatientRecord" value="owns" style="endArrow=block;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="patient" target="medicalRecord">
+        <mxCell id="rPatientRecord" value="owns" style="endArrow=none;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="patient" target="medicalRecord">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="rDoctorRecord" value="writes" style="endArrow=block;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="doctor" target="medicalRecord">
+        <mxCell id="rDoctorRecord" value="writes" style="endArrow=none;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="doctor" target="medicalRecord">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="rAppointmentRecord" value="produces" style="endArrow=block;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="appointment" target="medicalRecord">
+        <mxCell id="rAppointmentRecord" value="produces" style="endArrow=none;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="appointment" target="medicalRecord">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="rPatientOrder" value="owns" style="endArrow=block;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="patient" target="medicationOrder">
+        <mxCell id="rPatientOrder" value="owns" style="endArrow=none;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="patient" target="medicationOrder">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="rDoctorOrder" value="creates" style="endArrow=block;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="doctor" target="medicationOrder">
+        <mxCell id="rDoctorOrder" value="creates" style="endArrow=none;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="doctor" target="medicationOrder">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="rRecordOrder" value="references" style="endArrow=block;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="medicalRecord" target="medicationOrder">
+        <mxCell id="rRecordOrder" value="references" style="endArrow=none;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="medicalRecord" target="medicationOrder">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="rPharmacyOrder" value="dispenses" style="endArrow=block;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="pharmacy" target="medicationOrder">
+        <mxCell id="rPharmacyOrder" value="dispenses" style="endArrow=none;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="pharmacy" target="medicationOrder">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="rOrderDetail" value="contains" style="endArrow=block;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="medicationOrder" target="orderDetail">
+        <mxCell id="rOrderDetail" value="contains" style="startArrow=diamondThin;startFill=1;endArrow=none;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="medicationOrder" target="orderDetail">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="rDrugDetail" value="selectedIn" style="endArrow=block;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="drug" target="orderDetail">
+        <mxCell id="rDrugDetail" value="selectedIn" style="endArrow=none;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="drug" target="orderDetail">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="rPatientAdmission" value="admittedAs" style="endArrow=block;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="patient" target="admissionRecord">
+        <mxCell id="rPatientAdmission" value="admittedAs" style="endArrow=none;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="patient" target="admissionRecord">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="rWardAdmission" value="assignedTo" style="endArrow=block;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="ward" target="admissionRecord">
+        <mxCell id="rWardAdmission" value="assignedTo" style="endArrow=none;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="ward" target="admissionRecord">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="rAppointmentAdmission" value="mayLeadTo" style="endArrow=block;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="appointment" target="admissionRecord">
+        <mxCell id="rAppointmentAdmission" value="mayLeadTo" style="endArrow=none;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="appointment" target="admissionRecord">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="rAdmissionRecord" value="linkedAdmission" style="endArrow=block;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="medicalRecord" target="admissionRecord">
+        <mxCell id="rAdmissionRecord" value="linkedAdmission" style="endArrow=none;html=1;rounded=0;strokeColor=#4b5563;fontSize=11;" edge="1" parent="1" source="medicalRecord" target="admissionRecord">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
       </root>

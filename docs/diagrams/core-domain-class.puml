@@ -7,174 +7,174 @@ skinparam linetype ortho
 skinparam packageStyle rectangle
 
 class Patient {
-  +Long patientId
-  +String name
-  +Integer age
-  +String gender
-  +String contact
-  +String idCard
+  + patientId: Long
+  + name: String
+  + age: Integer
+  + gender: String
+  + contact: String
+  + idCard: String
   --
-  +createAppointment()
-  +queryMyAppointments()
-  +queryMyMedicalRecords()
-  +queryMyMedicationOrders()
-  +cancelAccount()
+  + createAppointment(patientId: Long, doctorId: Long, departmentId: Long, appointmentDate: LocalDateTime): Appointment
+  + queryMyAppointments(patientId: Long): List<Appointment>
+  + queryMyMedicalRecords(patientId: Long): List<MedicalRecord>
+  + queryMyMedicationOrders(patientId: Long): List<MedicationOrder>
+  + cancelAccount(patientId: Long, password: String): void
 }
 
 class Doctor {
-  +Long doctorId
-  +Long departmentId
-  +String name
-  +Integer age
-  +String gender
-  +String contact
-  +String idCard
+  + doctorId: Long
+  + departmentId: Long
+  + name: String
+  + age: Integer
+  + gender: String
+  + contact: String
+  + idCard: String
   --
-  +createMedicalRecord()
-  +createMedicationOrder()
-  +queryDailyAppointments()
-  +handlePatientAdmission()
-  +handlePatientDischarge()
+  + createMedicalRecord(patientId: Long, doctorId: Long, diagnosis: String, treatmentPlan: String, prescriptionContent: String, admissionId: Long): MedicalRecord
+  + createMedicationOrder(patientId: Long, doctorId: Long, pharmacyId: Long, departmentId: Long): MedicationOrder
+  + queryDailyAppointments(doctorId: Long): List<Appointment>
+  + handlePatientAdmission(patientId: Long, wardId: Long, reason: String): AdmissionRecord
+  + handlePatientDischarge(admissionId: Long, dischargeDate: LocalDateTime): AdmissionRecord
 }
 
 class Department {
-  +Long departmentId
-  +String name
-  +String location
-  +String contact
+  + departmentId: Long
+  + name: String
+  + location: String
+  + contact: String
   --
-  +getDepartmentList()
-  +getDepartmentById()
+  + getDepartmentList(): List<Department>
+  + getDepartmentById(id: Long): Department
 }
 
 class Appointment {
-  +Long appointmentId
-  +Long patientId
-  +Long doctorId
-  +Long departmentId
-  +LocalDateTime appointmentDate
-  +String status
+  + appointmentId: Long
+  + patientId: Long
+  + doctorId: Long
+  + departmentId: Long
+  + appointmentDate: LocalDateTime
+  + status: String
   --
-  +updateStatus()
-  +getAppointmentByPatientId()
-  +getAppointmentByDoctorIdAndDate()
+  + updateStatus(appointmentId: Long, status: String): void
+  + getAppointmentByPatientId(patientId: Long): List<Appointment>
+  + getAppointmentByDoctorIdAndDate(doctorId: Long, date: String): List<Appointment>
 }
 
 class MedicalRecord {
-  +Long recordId
-  +Long patientId
-  +Long doctorId
-  +Long appointmentId
-  +LocalDateTime recordDate
-  +String diagnosis
-  +String treatmentPlan
-  +String prescriptionContent
-  +Long admissionId
-  +String status
-  +LocalDateTime endAt
+  + recordId: Long
+  + patientId: Long
+  + doctorId: Long
+  + appointmentId: Long
+  + recordDate: LocalDateTime
+  + diagnosis: String
+  + treatmentPlan: String
+  + prescriptionContent: String
+  + admissionId: Long
+  + status: String
+  + endAt: LocalDateTime
   --
-  +getRecordByPatientId()
-  +getRecordByPatientName()
+  + getRecordByPatientId(patientId: Long): List<MedicalRecord>
+  + getRecordByPatientName(patientName: String): List<MedicalRecord>
 }
 
 class MedicationOrder {
-  +Long orderId
-  +Long patientId
-  +Long doctorId
-  +Long departmentId
-  +Long pharmacyId
-  +Long appointmentId
-  +Long medicalRecordId
-  +LocalDateTime orderDate
-  +Double orderPrice
-  +Double totalPrice
-  +String status
-  +String pickupStatus
+  + orderId: Long
+  + patientId: Long
+  + doctorId: Long
+  + departmentId: Long
+  + pharmacyId: Long
+  + appointmentId: Long
+  + medicalRecordId: Long
+  + orderDate: LocalDateTime
+  + orderPrice: Double
+  + totalPrice: Double
+  + status: String
+  + pickupStatus: String
   --
-  +calculateTotalPrice()
-  +getOrderByPatientId()
-  +getOrderByPatientName()
+  + calculateTotalPrice(): BigDecimal
+  + getOrderByPatientId(patientId: Long): List<MedicationOrder>
+  + getOrderByPatientName(patientName: String): List<MedicationOrder>
 }
 
 class OrderDetail {
-  +Long detailId
-  +Long orderId
-  +Long medicationId
-  +Integer quantity
-  +BigDecimal subtotal
+  + detailId: Long
+  + orderId: Long
+  + medicationId: Long
+  + quantity: Integer
+  + subtotal: BigDecimal
   --
-  +createOrderDetail()
-  +getDetailByOrderId()
+  + createOrderDetail(orderId: Long, medicationId: Long, quantity: Integer, unitPrice: BigDecimal): OrderDetail
+  + getDetailByOrderId(orderId: Long): List<OrderDetail>
 }
 
 class Drug {
-  +Long medicationId
-  +String name
-  +BigDecimal price
-  +Integer stock
-  +String specification
+  + medicationId: Long
+  + name: String
+  + price: BigDecimal
+  + stock: Integer
+  + specification: String
   --
-  +deductStock()
-  +getDrugList()
-  +queryDrugStock()
+  + deductStock(drugId: Long, quantity: Integer): void
+  + getDrugList(): List<Drug>
+  + queryDrugStock(drugId: Long): Integer
 }
 
 class Pharmacy {
-  +Long pharmacyId
-  +String name
-  +String location
-  +String contact
+  + pharmacyId: Long
+  + name: String
+  + location: String
+  + contact: String
   --
-  +getPharmacyList()
+  + getPharmacyList(): List<Pharmacy>
 }
 
 class AdmissionRecord {
-  +Long admissionId
-  +Long patientId
-  +Long wardId
-  +Long appointmentId
-  +LocalDateTime admissionDate
-  +LocalDateTime dischargeDate
-  +String admissionReason
-  +String status
+  + admissionId: Long
+  + patientId: Long
+  + wardId: Long
+  + appointmentId: Long
+  + admissionDate: LocalDateTime
+  + dischargeDate: LocalDateTime
+  + admissionReason: String
+  + status: String
   --
-  +completeDischarge()
-  +getAdmissionByPatientId()
+  + completeDischarge(admissionId: Long, dischargeDate: LocalDateTime): void
+  + getAdmissionByPatientId(patientId: Long): List<AdmissionRecord>
 }
 
 class Ward {
-  +Long wardId
-  +String type
-  +String location
-  +Integer totalCapacity
-  +Integer availableBeds
-  +BigDecimal cost
+  + wardId: Long
+  + type: String
+  + location: String
+  + totalCapacity: Integer
+  + availableBeds: Integer
+  + cost: BigDecimal
   --
-  +occupyBed()
-  +releaseBed()
-  +getAvailableWards()
+  + occupyBed(wardId: Long): void
+  + releaseBed(wardId: Long): void
+  + getAvailableWards(): List<Ward>
 }
 
-Department "1" --> "0..*" Doctor : manages
-Department "1" --> "0..*" Appointment : selectedFor
-Department "1" --> "0..*" MedicationOrder : belongsTo
+Department "1" -- "0..*" Doctor : manages
+Department "1" -- "0..*" Appointment : selected for
+Department "1" -- "0..*" MedicationOrder : belongs to
 
-Patient "1" --> "0..*" Appointment : creates
-Doctor "1" --> "0..*" Appointment : handles
+Patient "1" -- "0..*" Appointment : creates
+Doctor "1" -- "0..*" Appointment : handles
 
-Patient "1" --> "0..*" MedicalRecord : owns
-Doctor "1" --> "0..*" MedicalRecord : writes
-Appointment "1" --> "0..1" MedicalRecord : produces
+Patient "1" -- "0..*" MedicalRecord : owns
+Doctor "1" -- "0..*" MedicalRecord : writes
+Appointment "1" -- "0..1" MedicalRecord : produces
 
-Patient "1" --> "0..*" MedicationOrder : owns
-Doctor "1" --> "0..*" MedicationOrder : creates
-MedicalRecord "1" --> "0..*" MedicationOrder : references
-Pharmacy "1" --> "0..*" MedicationOrder : dispenses
-MedicationOrder "1" --> "1..*" OrderDetail : contains
-Drug "1" --> "0..*" OrderDetail : selectedIn
+Patient "1" -- "0..*" MedicationOrder : owns
+Doctor "1" -- "0..*" MedicationOrder : creates
+MedicalRecord "0..1" -- "0..*" MedicationOrder : references
+Pharmacy "1" -- "0..*" MedicationOrder : dispenses
+MedicationOrder "1" *-- "1..*" OrderDetail : contains
+Drug "1" -- "0..*" OrderDetail : selected in
 
-Patient "1" --> "0..*" AdmissionRecord : admittedAs
-Ward "1" --> "0..*" AdmissionRecord : assignedTo
-Appointment "1" --> "0..1" AdmissionRecord : mayLeadTo
-AdmissionRecord "0..1" <-- "0..1" MedicalRecord : linkedAdmission
+Patient "1" -- "0..*" AdmissionRecord : admitted as
+Ward "1" -- "0..*" AdmissionRecord : assigned to
+Appointment "0..1" -- "0..1" AdmissionRecord : may lead to
+AdmissionRecord "0..1" -- "0..1" MedicalRecord : linked admission
 @enduml
