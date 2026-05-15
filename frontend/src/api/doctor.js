@@ -1,0 +1,18 @@
+import api from './index'
+
+export const getInpatients = () => api.get('/doctor/inpatients')
+export const discharge = (data) => api.put('/doctor/discharge', data)
+export const getDoctorAppointments = (date) => api.get('/doctor/appointments', { params: { date } })
+export const submitPrescription = (data) => api.post('/doctor/prescriptions', data)
+export const getDoctorPrescriptions = (patientName) => api.get('/doctor/prescriptions', { params: { patientName } })
+export const getDoctorPrescriptionDetail = (id) => api.get(`/doctor/prescriptions/${id}`)
+export const createDrugOrder = (data) => api.post('/doctor/drug-orders', data)
+export const getDoctorDrugOrders = (params) => api.get('/doctor/drug-orders', { params })
+export const getDoctorDrugOrderDetail = (id) => api.get(`/doctor/drug-orders/${id}`)
+export const cancelDrugOrder = (id) => api.put(`/doctor/drug-orders/${id}/cancel`)
+export const getDoctorProfile = () => api.get('/doctor/profile')
+export const updateDoctorProfile = (data) => api.put('/doctor/profile', data)
+export const deleteDoctorProfile = (data) => api.delete('/doctor/profile', { data })
+export const getAvailableWards = () => api.get('/doctor/wards')
+export const getDoctorDrugs = () => api.get('/doctor/drugs')
+export const getPharmacies = () => api.get('/doctor/pharmacies')

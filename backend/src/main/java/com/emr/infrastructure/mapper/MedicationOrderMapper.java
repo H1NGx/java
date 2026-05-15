@@ -1,0 +1,60 @@
+package com.emr.infrastructure.mapper;
+
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.emr.domain.entity.MedicationOrder;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
+
+import java.util.List;
+
+@Mapper
+public interface MedicationOrderMapper extends BaseMapper<MedicationOrder> {
+
+    @Select("SELECT mo.*, p.name AS patient_name, d.name AS doctor_name, ph.name AS pharmacy_name " +
+            "FROM medication_orders mo " +
+            "LEFT JOIN patients p ON mo.patient_id = p.patient_id " +
+            "LEFT JOIN doctors d ON mo.doctor_id = d.doctor_id " +
+            "LEFT JOIN pharmacies ph ON mo.pharmacy_id = ph.pharmacy_id " +
+            "WHERE mo.patient_id = #{patientId} ORDER BY mo.order_date DESC")
+    List<MedicationOrder> getOrderByPatientId(@Param("patientId") Long patientId);
+
+    @Select("SELECT mo.*, p.name AS patient_name, d.name AS doctor_name, ph.name AS pharmacy_name " +
+            "FROM medication_orders mo " +
+            "LEFT JOIN patients p ON mo.patient_id = p.patient_id " +
+            "LEFT JOIN doctors d ON mo.doctor_id = d.doctor_id " +
+            "LEFT JOIN pharmacies ph ON mo.pharmacy_id = ph.pharmacy_id " +
+            "WHERE p.name LIKE CONCAT('%', #{patientName}, '%') ORDER BY mo.order_date DESC")
+    List<MedicationOrder> getOrderByPatientName(@Param("patientName") String patientName);
+
+    @Select("SELECT mo.*, p.name AS patient_name, d.name AS doctor_name, ph.name AS pharmacy_name " +
+            "FROM medication_orders mo " +
+            "LEFT JOIN patients p ON mo.patient_id = p.patient_id " +
+            "LEFT JOIN doctors d ON mo.doctor_id = d.doctor_id " +
+            "LEFT JOIN pharmacies ph ON mo.pharmacy_id = ph.pharmacy_id " +
+            "WHERE mo.doctor_id = #{doctorId} ORDER BY mo.order_date DESC")
+    List<MedicationOrder> getOrderByDoctorId(@Param("doctorId") Long doctorId);
+
+    @Select("SELECT mo.*, p.name AS patient_name, d.name AS doctor_name, ph.name AS pharmacy_name " +
+            "FROM medication_orders mo " +
+            "LEFT JOIN patients p ON mo.patient_id = p.patient_id " +
+            "LEFT JOIN doctors d ON mo.doctor_id = d.doctor_id " +
+            "LEFT JOIN pharmacies ph ON mo.pharmacy_id = ph.pharmacy_id " +
+            "WHERE mo.doctor_id = #{doctorId} AND p.name LIKE CONCAT('%', #{patientName}, '%') " +
+            "ORDER BY mo.order_date DESC")
+    List<MedicationOrder> getOrderByDoctorIdAndName(@Param("doctorId") Long doctorId,
+                                                      @Param("patientName") String patientName);
+
+    @Select("SELECT mo.*, p.name AS patient_name, d.name AS doctor_name, " +
+            "ph.name AS pharmacy_name, ph.location AS pharmacy_location " +
+            "FROM medication_orders mo " +
+            "LEFT JOIN patients p ON mo.patient_id = p.patient_id " +
+            "LEFT JOIN doctors d ON mo.doctor_id = d.doctor_id " +
+            "LEFT JOIN pharmacies ph ON mo.pharmacy_id = ph.pharmacy_id " +
+            "WHERE mo.order_id = #{orderId}")
+    MedicationOrder getOrderDetailById(@Param("orderId") Long orderId);
+
+    @Update("UPDATE medication_orders SET status = #{status} WHERE order_id = #{orderId}")
+    void updateStatus(@Param("orderId") Long orderId, @Param("status") String status);
+}

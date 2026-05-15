@@ -1,0 +1,19 @@
+package com.emr.infrastructure.mapper;
+
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.emr.domain.entity.Doctor;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+
+import java.util.List;
+
+@Mapper
+public interface DoctorMapper extends BaseMapper<Doctor> {
+
+    @Select("SELECT * FROM doctors WHERE department_id = #{departmentId}")
+    List<Doctor> getDoctorsByDeptId(@Param("departmentId") Long departmentId);
+
+    @Select("SELECT * FROM doctors WHERE doctor_id = #{doctorId}")
+    Doctor getByDoctorId(@Param("doctorId") Long doctorId);
+}
