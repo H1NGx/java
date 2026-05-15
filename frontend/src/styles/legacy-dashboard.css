@@ -507,8 +507,8 @@ a {
 }
 
 .legacy-workspace .appointment-action-col {
-  width: 190px;
-  min-width: 190px;
+  width: 430px;
+  min-width: 430px;
 }
 
 .legacy-workspace .order-action-col {
@@ -526,8 +526,20 @@ a {
 }
 
 .legacy-workspace .appointment-actions {
-  width: 148px;
+  flex-direction: row;
+  gap: 12px;
+  width: 100%;
   margin: 0 auto;
+}
+
+.legacy-workspace .appointment-actions .compact-action {
+  width: 110px;
+  flex: 0 0 110px;
+}
+
+.legacy-workspace .appointment-actions .wide-action {
+  width: 150px;
+  flex-basis: 150px;
 }
 
 .legacy-workspace .order-actions {
