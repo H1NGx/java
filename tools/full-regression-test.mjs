@@ -151,7 +151,7 @@ try {
 
   await step('public doctors by department read', async () => {
     const doctors = arrayOk(await new Client('public').get('/api/auth/doctors?departmentId=1'), 'doctor list', 1);
-    assert(doctors.some(item => item.doctorId === 20001), 'rich doctor not visible by department');
+    assert(doctors.some(item => item.doctorId === 1), 'rich doctor not visible by department');
   });
 
   await step('admin staff login', async () => {
@@ -342,7 +342,7 @@ try {
 
   await step('rich patient medical records and orders read', async () => {
     const patient = new Client('rich-patient');
-    ok(await patient.post('/api/auth/patient/login', { username: 'p020006', password: '123456' }), 'rich patient login');
+    ok(await patient.post('/api/auth/patient/login', { username: 'p000006', password: '123456' }), 'rich patient login');
     let result = ok(await patient.get('/api/patient/appointments'), 'patient appointments');
     assert(asArray(result.payload.appointments).length >= 1, 'rich patient appointment missing');
     result = ok(await patient.get('/api/patient/medical-records'), 'patient records');
@@ -379,14 +379,14 @@ try {
     }), 'patient profile update');
     arrayOk(await patientMain.get('/api/patient/wards'), 'patient ward list', 20);
     result = ok(await patientMain.post('/api/patient/appointments', {
-      doctorId: 20001,
+      doctorId: 1,
       departmentId: 1,
       appointmentDate: '2026-12-20 09:00:00'
     }), 'patient create appointment');
     const appointmentId = result.payload.appointmentId;
     patientMainAppointments.push(appointmentId);
     expectedFail(await patientMain.post('/api/patient/appointments', {
-      doctorId: 20001,
+      doctorId: 1,
       departmentId: 1,
       appointmentDate: '2026-12-20 10:00:00'
     }), 'duplicate patient doctor day rejected');
@@ -396,7 +396,7 @@ try {
     ok(await patientMain.delete(`/api/patient/appointments/${appointmentId}`), 'patient delete cancelled appointment');
     patientMainAppointments = patientMainAppointments.filter(id => id !== appointmentId);
     result = ok(await patientMain.post('/api/patient/appointments', {
-      doctorId: 20001,
+      doctorId: 1,
       departmentId: 1,
       appointmentDate: '2026-12-21 09:00:00'
     }), 'patient create appointment for admin cancel');
@@ -411,7 +411,7 @@ try {
 
   await step('nurse check-in/start/pickup/inpatient nursing', async () => {
     const nurse = new Client('rich-nurse');
-    ok(await nurse.post('/api/auth/staff/login', { username: 'nur020001', password: '123456' }), 'nurse login');
+    ok(await nurse.post('/api/auth/staff/login', { username: 'nur000001', password: '123456' }), 'nurse login');
     let result = ok(await nurse.get('/api/nurse/check-ins/today'), 'nurse today queue');
     const pendingAppointment = asArray(result.payload.appointments).find(item => item.status === PENDING_VISIT);
     assert(pendingAppointment, 'no pending appointment for nurse check-in');
@@ -437,11 +437,11 @@ try {
 
   await step('doctor appointments/prescription/complete/discharge/profile', async () => {
     const doctor = new Client('rich-doctor');
-    ok(await doctor.post('/api/auth/staff/login', { username: 'dc020001', password: '123456' }), 'doctor login');
+    ok(await doctor.post('/api/auth/staff/login', { username: 'dc000003', password: '123456' }), 'doctor login');
     let result = ok(await doctor.get('/api/doctor/appointments?date=2026-05-16'), 'doctor appointments by date');
     const started = asArray(result.payload.appointments)
-      .find(item => item.appointmentId === 20001 && item.status === IN_CONSULTATION);
-    assert(started, 'started appointment 20001 not found for doctor');
+      .find(item => item.appointmentId === 453 && item.status === IN_CONSULTATION);
+    assert(started, 'started appointment 453 not found for doctor');
     result = ok(await doctor.post('/api/doctor/prescriptions', {
       patientId: started.patientId,
       appointmentId: started.appointmentId,
@@ -455,13 +455,17 @@ try {
     ok(await doctor.get(`/api/doctor/prescriptions/${recordId}`), 'doctor prescription detail');
     ok(await doctor.put(`/api/doctor/appointments/${started.appointmentId}/complete`, {}), 'doctor complete appointment');
     expectedFail(await doctor.put(`/api/doctor/appointments/${started.appointmentId}/complete`, {}), 'duplicate complete rejected');
-    result = ok(await doctor.get('/api/doctor/inpatients'), 'doctor inpatient list');
-    const inpatient = asArray(result.payload.inpatients)[0];
-    assert(inpatient && inpatient.admissionId, 'no inpatient for doctor discharge');
-    ok(await doctor.put('/api/doctor/discharge', { admissionId: inpatient.admissionId }), 'doctor discharge');
     ok(await doctor.get('/api/doctor/profile'), 'doctor profile read');
     ok(await doctor.put('/api/doctor/profile', { newContact: `1377${suffix}` }), 'doctor profile update');
     await doctor.post('/api/auth/logout', {});
+
+    const dischargeDoctor = new Client('discharge-doctor');
+    ok(await dischargeDoctor.post('/api/auth/staff/login', { username: 'dc000004', password: '123456' }), 'discharge doctor login');
+    result = ok(await dischargeDoctor.get('/api/doctor/inpatients'), 'doctor inpatient list');
+    const inpatient = asArray(result.payload.inpatients)[0];
+    assert(inpatient && inpatient.admissionId, 'no inpatient for doctor discharge');
+    ok(await dischargeDoctor.put('/api/doctor/discharge', { admissionId: inpatient.admissionId }), 'doctor discharge');
+    await dischargeDoctor.post('/api/auth/logout', {});
   });
 
   await step('temp doctor drug order CRUD and self delete', async () => {
@@ -498,9 +502,9 @@ try {
     arrayOk(await tempOrderDoctor.get('/api/doctor/wards'), 'doctor ward dictionary', 1);
     result = ok(await tempOrderDoctor.post('/api/doctor/drug-orders', {
       patientId: tempOrderPatientId,
-      pharmacyId: 20001,
+      pharmacyId: 1,
       departmentId: 1,
-      drugItems: [{ drugId: 20003, quantity: 1 }]
+      drugItems: [{ drugId: 3, quantity: 1 }]
     }), 'doctor create drug order');
     const orderId = result.payload.orderId;
     result = ok(await tempOrderDoctor.get('/api/doctor/drug-orders'), 'doctor drug order list');
