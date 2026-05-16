@@ -732,8 +732,9 @@ a {
 .legacy-workspace .inline-row-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 8px;
+  width: 100%;
 }
 
 .legacy-workspace .inline-row-actions #del,
