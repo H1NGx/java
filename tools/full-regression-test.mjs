@@ -1,0 +1,524 @@
+const base = process.env.EMR_BASE_URL || 'http://localhost:8080';
+const suffix = String(Date.now()).slice(-6);
+
+const MALE = '\u7537';
+const FEMALE = '\u5973';
+const PENDING_VISIT = '\u5f85\u5c31\u8bca';
+const IN_CONSULTATION = '\u5c31\u8bca\u4e2d';
+const PENDING_PICKUP = '\u5f85\u53d6\u836f';
+const PICKED_UP = '\u5df2\u53d6\u836f';
+
+let pass = 0;
+let fail = 0;
+
+const created = {
+  departments: [],
+  doctors: [],
+  nurses: [],
+  patients: [],
+  drugs: [],
+  wards: [],
+  pharmacies: []
+};
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+function asArray(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+function ok(result, context) {
+  assert(result && result.success === true, `${context}: expected success, got ${JSON.stringify(result)}`);
+  return result;
+}
+
+function expectedFail(result, context) {
+  assert(result && result.success === false, `${context}: expected failure, got ${JSON.stringify(result)}`);
+  return result;
+}
+
+function arrayOk(result, context, min = 1) {
+  assert(Array.isArray(result) && result.length >= min,
+    `${context}: expected array length >= ${min}, got ${JSON.stringify(result)}`);
+  return result;
+}
+
+async function step(name, fn) {
+  try {
+    const value = await fn();
+    pass += 1;
+    console.log(`PASS ${name}`);
+    return value;
+  } catch (error) {
+    fail += 1;
+    console.error(`FAIL ${name}: ${error.message}`);
+    throw error;
+  }
+}
+
+class Client {
+  constructor(name) {
+    this.name = name;
+    this.cookie = '';
+  }
+
+  async request(method, path, body) {
+    const headers = { Accept: 'application/json' };
+    if (this.cookie) headers.Cookie = this.cookie;
+    const options = { method, headers };
+    if (body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      options.body = JSON.stringify(body);
+    }
+    const response = await fetch(base + path, options);
+    const setCookie = response.headers.get('set-cookie');
+    if (setCookie) {
+      const sessionCookie = setCookie.split(';')[0];
+      if (sessionCookie) this.cookie = sessionCookie;
+    }
+    const text = await response.text();
+    let data = null;
+    if (text) {
+      try {
+        data = JSON.parse(text);
+      } catch (_) {
+        throw new Error(`${method} ${path} returned non-JSON ${response.status}: ${text.slice(0, 200)}`);
+      }
+    }
+    if (!response.ok) {
+      throw new Error(`${method} ${path} HTTP ${response.status}: ${text.slice(0, 300)}`);
+    }
+    return data;
+  }
+
+  get(path) {
+    return this.request('GET', path);
+  }
+
+  post(path, body) {
+    return this.request('POST', path, body);
+  }
+
+  put(path, body) {
+    return this.request('PUT', path, body);
+  }
+
+  delete(path, body) {
+    return this.request('DELETE', path, body);
+  }
+}
+
+const admin = new Client('admin');
+let patientMain = null;
+let patientMainPassword = '123456';
+let patientMainAppointments = [];
+
+async function cleanupWithAdmin() {
+  if (!admin.cookie) return;
+  for (const id of patientMainAppointments.reverse()) {
+    try { await patientMain.delete(`/api/patient/appointments/${id}`); } catch (_) {}
+  }
+  for (const id of [...created.doctors].reverse()) {
+    try { await admin.delete(`/api/admin/doctors/${id}`); } catch (_) {}
+  }
+  for (const id of [...created.nurses].reverse()) {
+    try { await admin.delete(`/api/admin/nurses/${id}`); } catch (_) {}
+  }
+  for (const id of [...created.patients].reverse()) {
+    try { await admin.delete(`/api/admin/patients/${id}`); } catch (_) {}
+  }
+  for (const id of [...created.drugs].reverse()) {
+    try { await admin.delete(`/api/admin/drugs/${id}`); } catch (_) {}
+  }
+  for (const id of [...created.wards].reverse()) {
+    try { await admin.delete(`/api/admin/wards/${id}`); } catch (_) {}
+  }
+  for (const id of [...created.pharmacies].reverse()) {
+    try { await admin.delete(`/api/admin/pharmacies/${id}`); } catch (_) {}
+  }
+  for (const id of [...created.departments].reverse()) {
+    try { await admin.delete(`/api/admin/departments/${id}`); } catch (_) {}
+  }
+}
+
+try {
+  await step('public departments read', async () => {
+    const departments = arrayOk(await new Client('public').get('/api/auth/departments'), 'department list', 20);
+    assert(departments.some(item => item.departmentId === 1), 'department 1 missing');
+  });
+
+  await step('public doctors by department read', async () => {
+    const doctors = arrayOk(await new Client('public').get('/api/auth/doctors?departmentId=1'), 'doctor list', 1);
+    assert(doctors.some(item => item.doctorId === 20001), 'rich doctor not visible by department');
+  });
+
+  await step('admin staff login', async () => {
+    const result = ok(await admin.post('/api/auth/staff/login', { username: 'admin', password: '123456' }), 'admin login');
+    assert(result.payload.role === 'admin', 'admin role mismatch');
+  });
+
+  await step('admin user info read', async () => {
+    const result = ok(await admin.get('/api/auth/user/info'), 'admin user info');
+    assert(result.payload.role === 'admin', 'admin user info role mismatch');
+  });
+
+  await step('admin summary read', async () => {
+    const result = ok(await admin.get('/api/admin/summary'), 'admin summary');
+    const summary = result.payload.summary;
+    assert(summary.patientCount >= 100, 'patient count did not include rich seed');
+    assert(summary.appointmentCount >= 80, 'appointment count did not include rich seed');
+  });
+
+  await step('admin department CRUD', async () => {
+    let result = ok(await admin.post('/api/admin/departments', {
+      name: `REGTEST_DEPT_${suffix}`,
+      location: `REGTEST_LOC_${suffix}`,
+      contact: `010-${suffix}`
+    }), 'create department');
+    const id = result.payload.department.departmentId;
+    created.departments.push(id);
+    result = ok(await admin.get(`/api/admin/departments?q=${suffix}`), 'query department');
+    assert(asArray(result.payload.departments).some(item => item.departmentId === id), 'created department not found');
+    ok(await admin.put(`/api/admin/departments/${id}`, {
+      name: `REGTEST_DEPT_${suffix}_UPD`,
+      location: `REGTEST_LOC_${suffix}_B`,
+      contact: `010-${suffix}1`
+    }), 'update department');
+    ok(await admin.delete(`/api/admin/departments/${id}`), 'delete department');
+    created.departments = created.departments.filter(item => item !== id);
+  });
+
+  let adminNurseId;
+  await step('admin nurse CRUD and password reset', async () => {
+    let result = ok(await admin.post('/api/admin/nurses', {
+      departmentId: 1,
+      name: `REGTEST_NURSE_${suffix}`,
+      age: 28,
+      gender: FEMALE,
+      contact: `1889${suffix}`,
+      idCard: `510101199901${suffix.padStart(6, '0')}`,
+      password: '123456'
+    }), 'create nurse');
+    adminNurseId = result.payload.nurse.nurseId;
+    created.nurses.push(adminNurseId);
+    result = ok(await admin.get(`/api/admin/nurses?q=${suffix}`), 'query nurse');
+    assert(asArray(result.payload.nurses).some(item => item.nurseId === adminNurseId), 'created nurse not found');
+    ok(await admin.put(`/api/admin/nurses/${adminNurseId}`, {
+      departmentId: 1,
+      name: `REGTEST_NURSE_${suffix}_UPD`,
+      age: 29,
+      gender: FEMALE,
+      contact: `1888${suffix}`,
+      idCard: `510101199901${suffix.padStart(6, '0')}`
+    }), 'update nurse');
+    ok(await admin.put(`/api/admin/nurses/${adminNurseId}/password`, { password: '654321' }), 'reset nurse password');
+  });
+
+  let adminDoctorId;
+  await step('admin doctor CRUD, password reset, nurse assignment', async () => {
+    let result = ok(await admin.post('/api/admin/doctors', {
+      departmentId: 1,
+      name: `REGTEST_DOCTOR_${suffix}`,
+      age: 36,
+      gender: MALE,
+      contact: `1379${suffix}`,
+      idCard: `110101198801${suffix.padStart(6, '0')}`,
+      password: '123456',
+      nurseIds: [adminNurseId]
+    }), 'create doctor');
+    adminDoctorId = result.payload.doctor.doctorId;
+    created.doctors.push(adminDoctorId);
+    result = ok(await admin.get(`/api/admin/doctors?q=${suffix}`), 'query doctor');
+    const doctor = asArray(result.payload.doctors).find(item => item.doctorId === adminDoctorId);
+    assert(doctor && asArray(doctor.nurseIds).includes(adminNurseId), 'doctor nurse assignment missing');
+    ok(await admin.put(`/api/admin/doctors/${adminDoctorId}`, {
+      departmentId: 1,
+      name: `REGTEST_DOCTOR_${suffix}_UPD`,
+      age: 37,
+      gender: MALE,
+      contact: `1378${suffix}`,
+      idCard: `110101198801${suffix.padStart(6, '0')}`,
+      nurseIds: [adminNurseId]
+    }), 'update doctor');
+    ok(await admin.put(`/api/admin/doctors/${adminDoctorId}/password`, { password: '654321' }), 'reset doctor password');
+  });
+
+  await step('admin doctor and nurse delete', async () => {
+    ok(await admin.delete(`/api/admin/doctors/${adminDoctorId}`), 'delete doctor');
+    created.doctors = created.doctors.filter(id => id !== adminDoctorId);
+    ok(await admin.delete(`/api/admin/nurses/${adminNurseId}`), 'delete nurse');
+    created.nurses = created.nurses.filter(id => id !== adminNurseId);
+  });
+
+  await step('admin patient CRUD and password reset', async () => {
+    let result = ok(await admin.post('/api/admin/patients', {
+      name: `REGTEST_PATIENT_${suffix}`,
+      age: 33,
+      gender: MALE,
+      contact: `1399${suffix}`,
+      idCard: `310101199001${suffix.padStart(6, '0')}`,
+      password: '123456'
+    }), 'create patient');
+    const id = result.payload.patient.patientId;
+    created.patients.push(id);
+    result = ok(await admin.get(`/api/admin/patients?q=${suffix}`), 'query patient');
+    assert(asArray(result.payload.patients).some(item => item.patientId === id), 'created patient not found');
+    ok(await admin.put(`/api/admin/patients/${id}`, {
+      name: `REGTEST_PATIENT_${suffix}_UPD`,
+      age: 34,
+      gender: MALE,
+      contact: `1398${suffix}`,
+      idCard: `310101199001${suffix.padStart(6, '0')}`
+    }), 'update patient');
+    ok(await admin.put(`/api/admin/patients/${id}/password`, { password: '654321' }), 'reset patient password');
+    ok(await admin.delete(`/api/admin/patients/${id}`), 'delete patient');
+    created.patients = created.patients.filter(item => item !== id);
+  });
+
+  await step('admin drug CRUD', async () => {
+    let result = ok(await admin.post('/api/admin/drugs', {
+      name: `REGTEST_DRUG_${suffix}`,
+      price: 12.5,
+      stock: 90,
+      specification: '10/unit'
+    }), 'create drug');
+    const id = result.payload.drug.medicationId;
+    created.drugs.push(id);
+    result = ok(await admin.get(`/api/admin/drugs?q=${suffix}`), 'query drug');
+    assert(asArray(result.payload.drugs).some(item => item.medicationId === id), 'created drug not found');
+    ok(await admin.put(`/api/admin/drugs/${id}`, {
+      name: `REGTEST_DRUG_${suffix}_UPD`,
+      price: 13.5,
+      stock: 100,
+      specification: '20/unit'
+    }), 'update drug');
+    ok(await admin.delete(`/api/admin/drugs/${id}`), 'delete drug');
+    created.drugs = created.drugs.filter(item => item !== id);
+  });
+
+  await step('admin ward CRUD', async () => {
+    let result = ok(await admin.post('/api/admin/wards', {
+      type: `REGTEST_WARD_${suffix}`,
+      location: `REGTEST_WARD_LOC_${suffix}`,
+      totalCapacity: 5,
+      availableBeds: 5,
+      cost: 99.5
+    }), 'create ward');
+    const id = result.payload.ward.wardId;
+    created.wards.push(id);
+    result = ok(await admin.get(`/api/admin/wards?q=${suffix}`), 'query ward');
+    assert(asArray(result.payload.wards).some(item => item.wardId === id), 'created ward not found');
+    ok(await admin.put(`/api/admin/wards/${id}`, {
+      type: `REGTEST_WARD_${suffix}_UPD`,
+      location: `REGTEST_WARD_LOC_${suffix}_B`,
+      totalCapacity: 6,
+      availableBeds: 4,
+      cost: 109.5
+    }), 'update ward');
+    ok(await admin.delete(`/api/admin/wards/${id}`), 'delete ward');
+    created.wards = created.wards.filter(item => item !== id);
+  });
+
+  await step('admin pharmacy CRUD', async () => {
+    let result = ok(await admin.post('/api/admin/pharmacies', {
+      name: `REGTEST_PHARMACY_${suffix}`,
+      location: `REGTEST_PHARMACY_LOC_${suffix}`,
+      contact: `010-3${suffix}`
+    }), 'create pharmacy');
+    const id = result.payload.pharmacy.pharmacyId;
+    created.pharmacies.push(id);
+    result = ok(await admin.get(`/api/admin/pharmacies?q=${suffix}`), 'query pharmacy');
+    assert(asArray(result.payload.pharmacies).some(item => item.pharmacyId === id), 'created pharmacy not found');
+    ok(await admin.put(`/api/admin/pharmacies/${id}`, {
+      name: `REGTEST_PHARMACY_${suffix}_UPD`,
+      location: `REGTEST_PHARMACY_LOC_${suffix}_B`,
+      contact: `010-4${suffix}`
+    }), 'update pharmacy');
+    ok(await admin.delete(`/api/admin/pharmacies/${id}`), 'delete pharmacy');
+    created.pharmacies = created.pharmacies.filter(item => item !== id);
+  });
+
+  await step('rich patient medical records and orders read', async () => {
+    const patient = new Client('rich-patient');
+    ok(await patient.post('/api/auth/patient/login', { username: 'p020006', password: '123456' }), 'rich patient login');
+    let result = ok(await patient.get('/api/patient/appointments'), 'patient appointments');
+    assert(asArray(result.payload.appointments).length >= 1, 'rich patient appointment missing');
+    result = ok(await patient.get('/api/patient/medical-records'), 'patient records');
+    const record = asArray(result.payload.records)[0];
+    assert(record && record.recordId, 'rich patient record missing');
+    ok(await patient.get(`/api/patient/medical-records/${record.recordId}`), 'patient record detail');
+    result = ok(await patient.get('/api/patient/drug-orders'), 'patient orders');
+    const order = asArray(result.payload.orders)[0];
+    assert(order && order.orderId, 'rich patient order missing');
+    ok(await patient.get(`/api/patient/drug-orders/${order.orderId}`), 'patient order detail');
+    expectedFail(await patient.put(`/api/patient/drug-orders/${order.orderId}/pickup`, {}), 'patient forbidden pickup');
+    await patient.post('/api/auth/logout', {});
+  });
+
+  await step('patient register/login/profile/appointment CRUD/self delete', async () => {
+    patientMain = new Client('patient-main');
+    let result = ok(await patientMain.post('/api/auth/patient/register', {
+      name: `REGTEST_SELF_PATIENT_${suffix}`,
+      idCard: `320101199501${suffix.padStart(6, '0')}`,
+      gender: FEMALE,
+      age: 31,
+      contact: `1369${suffix}`,
+      password: patientMainPassword,
+      confirmPassword: patientMainPassword
+    }), 'patient register');
+    const username = result.payload.username;
+    ok(await patientMain.post('/api/auth/patient/login', { username, password: patientMainPassword }), 'registered patient login');
+    ok(await patientMain.get('/api/patient/profile'), 'patient profile read');
+    patientMainPassword = '654321';
+    ok(await patientMain.put('/api/patient/profile', {
+      newContact: `1368${suffix}`,
+      oldPassword: '123456',
+      newPassword: patientMainPassword
+    }), 'patient profile update');
+    arrayOk(await patientMain.get('/api/patient/wards'), 'patient ward list', 20);
+    result = ok(await patientMain.post('/api/patient/appointments', {
+      doctorId: 20001,
+      departmentId: 1,
+      appointmentDate: '2026-12-20 09:00:00'
+    }), 'patient create appointment');
+    const appointmentId = result.payload.appointmentId;
+    patientMainAppointments.push(appointmentId);
+    expectedFail(await patientMain.post('/api/patient/appointments', {
+      doctorId: 20001,
+      departmentId: 1,
+      appointmentDate: '2026-12-20 10:00:00'
+    }), 'duplicate patient doctor day rejected');
+    result = ok(await patientMain.get('/api/patient/appointments'), 'patient appointment list after create');
+    assert(asArray(result.payload.appointments).some(item => item.appointmentId === appointmentId), 'created appointment not listed');
+    ok(await patientMain.put(`/api/patient/appointments/${appointmentId}/cancel`, {}), 'patient cancel appointment');
+    ok(await patientMain.delete(`/api/patient/appointments/${appointmentId}`), 'patient delete cancelled appointment');
+    patientMainAppointments = patientMainAppointments.filter(id => id !== appointmentId);
+    result = ok(await patientMain.post('/api/patient/appointments', {
+      doctorId: 20001,
+      departmentId: 1,
+      appointmentDate: '2026-12-21 09:00:00'
+    }), 'patient create appointment for admin cancel');
+    const adminCancelAppointmentId = result.payload.appointmentId;
+    patientMainAppointments.push(adminCancelAppointmentId);
+    ok(await admin.get(`/api/admin/appointments?status=${encodeURIComponent(PENDING_VISIT)}&departmentId=1`), 'admin appointment query');
+    ok(await admin.put(`/api/admin/appointments/${adminCancelAppointmentId}/cancel`, {}), 'admin cancel appointment');
+    ok(await patientMain.delete(`/api/patient/appointments/${adminCancelAppointmentId}`), 'patient delete admin-cancelled appointment');
+    patientMainAppointments = patientMainAppointments.filter(id => id !== adminCancelAppointmentId);
+    ok(await patientMain.delete('/api/patient/profile', { password: patientMainPassword }), 'patient self delete');
+  });
+
+  await step('nurse check-in/start/pickup/inpatient nursing', async () => {
+    const nurse = new Client('rich-nurse');
+    ok(await nurse.post('/api/auth/staff/login', { username: 'nur020001', password: '123456' }), 'nurse login');
+    let result = ok(await nurse.get('/api/nurse/check-ins/today'), 'nurse today queue');
+    const pendingAppointment = asArray(result.payload.appointments).find(item => item.status === PENDING_VISIT);
+    assert(pendingAppointment, 'no pending appointment for nurse check-in');
+    ok(await nurse.post(`/api/nurse/check-ins/${pendingAppointment.appointmentId}`, {}), 'nurse check-in');
+    ok(await nurse.put(`/api/nurse/check-ins/${pendingAppointment.appointmentId}/start`, {}), 'nurse start consultation');
+    result = ok(await nurse.get('/api/nurse/drug-orders'), 'nurse drug orders');
+    const pendingOrder = asArray(result.payload.orders)
+      .find(item => item.status === PENDING_PICKUP && item.pickupStatus !== PICKED_UP);
+    assert(pendingOrder, 'no pending nurse drug order');
+    ok(await nurse.get(`/api/nurse/drug-orders/${pendingOrder.orderId}`), 'nurse drug order detail');
+    ok(await nurse.put(`/api/nurse/drug-orders/${pendingOrder.orderId}/pickup`, {}), 'nurse confirm pickup');
+    result = ok(await nurse.get('/api/nurse/inpatients'), 'nurse inpatient list');
+    const inpatient = asArray(result.payload.inpatients)[0];
+    assert(inpatient && inpatient.admissionId, 'no inpatient for nurse');
+    ok(await nurse.get(`/api/nurse/nursing-records?admissionId=${inpatient.admissionId}`), 'nurse nursing records query');
+    ok(await nurse.post('/api/nurse/nursing-records', {
+      admissionId: inpatient.admissionId,
+      vitalSigns: 'T36.9 BP118/76',
+      content: `REGTEST_NURSING_${suffix}`
+    }), 'nurse create nursing record');
+    await nurse.post('/api/auth/logout', {});
+  });
+
+  await step('doctor appointments/prescription/complete/discharge/profile', async () => {
+    const doctor = new Client('rich-doctor');
+    ok(await doctor.post('/api/auth/staff/login', { username: 'dc020001', password: '123456' }), 'doctor login');
+    let result = ok(await doctor.get('/api/doctor/appointments?date=2026-05-16'), 'doctor appointments by date');
+    const started = asArray(result.payload.appointments)
+      .find(item => item.appointmentId === 20001 && item.status === IN_CONSULTATION);
+    assert(started, 'started appointment 20001 not found for doctor');
+    result = ok(await doctor.post('/api/doctor/prescriptions', {
+      patientId: started.patientId,
+      appointmentId: started.appointmentId,
+      diagnosis: `REGTEST_DIAG_${suffix}`,
+      treatmentPlan: 'outpatient treatment and review',
+      prescriptionContent: 'oral medication',
+      needAdmission: false
+    }), 'doctor create prescription');
+    const recordId = result.payload.recordId;
+    ok(await doctor.get('/api/doctor/prescriptions'), 'doctor prescription list');
+    ok(await doctor.get(`/api/doctor/prescriptions/${recordId}`), 'doctor prescription detail');
+    ok(await doctor.put(`/api/doctor/appointments/${started.appointmentId}/complete`, {}), 'doctor complete appointment');
+    expectedFail(await doctor.put(`/api/doctor/appointments/${started.appointmentId}/complete`, {}), 'duplicate complete rejected');
+    result = ok(await doctor.get('/api/doctor/inpatients'), 'doctor inpatient list');
+    const inpatient = asArray(result.payload.inpatients)[0];
+    assert(inpatient && inpatient.admissionId, 'no inpatient for doctor discharge');
+    ok(await doctor.put('/api/doctor/discharge', { admissionId: inpatient.admissionId }), 'doctor discharge');
+    ok(await doctor.get('/api/doctor/profile'), 'doctor profile read');
+    ok(await doctor.put('/api/doctor/profile', { newContact: `1377${suffix}` }), 'doctor profile update');
+    await doctor.post('/api/auth/logout', {});
+  });
+
+  await step('temp doctor drug order CRUD and self delete', async () => {
+    let result = ok(await admin.post('/api/admin/patients', {
+      name: `REGTEST_ORDER_PATIENT_${suffix}`,
+      age: 41,
+      gender: MALE,
+      contact: `1359${suffix}`,
+      idCard: `330101198001${suffix.padStart(6, '0')}`,
+      password: '123456'
+    }), 'create temp order patient');
+    const tempOrderPatientId = result.payload.patient.patientId;
+    created.patients.push(tempOrderPatientId);
+    result = ok(await admin.post('/api/admin/doctors', {
+      departmentId: 1,
+      name: `REGTEST_ORDER_DOCTOR_${suffix}`,
+      age: 39,
+      gender: FEMALE,
+      contact: `1376${suffix}`,
+      idCard: `120101198201${suffix.padStart(6, '0')}`,
+      password: '123456',
+      nurseIds: []
+    }), 'create temp order doctor');
+    const doctorId = result.payload.doctor.doctorId;
+    const doctorUsername = result.payload.account.username;
+    created.doctors.push(doctorId);
+    const tempOrderDoctor = new Client('temp-order-doctor');
+    ok(await tempOrderDoctor.post('/api/auth/staff/login', {
+      username: doctorUsername,
+      password: '123456'
+    }), 'temp order doctor login');
+    arrayOk(await tempOrderDoctor.get('/api/doctor/drugs'), 'doctor drug dictionary', 20);
+    arrayOk(await tempOrderDoctor.get('/api/doctor/pharmacies'), 'doctor pharmacy dictionary', 5);
+    arrayOk(await tempOrderDoctor.get('/api/doctor/wards'), 'doctor ward dictionary', 1);
+    result = ok(await tempOrderDoctor.post('/api/doctor/drug-orders', {
+      patientId: tempOrderPatientId,
+      pharmacyId: 20001,
+      departmentId: 1,
+      drugItems: [{ drugId: 20003, quantity: 1 }]
+    }), 'doctor create drug order');
+    const orderId = result.payload.orderId;
+    result = ok(await tempOrderDoctor.get('/api/doctor/drug-orders'), 'doctor drug order list');
+    assert(asArray(result.payload.orders).some(item => item.orderId === orderId), 'doctor created order not listed');
+    ok(await tempOrderDoctor.get(`/api/doctor/drug-orders/${orderId}`), 'doctor drug order detail');
+    ok(await tempOrderDoctor.put(`/api/doctor/drug-orders/${orderId}/cancel`, {}), 'doctor cancel drug order');
+    ok(await tempOrderDoctor.delete('/api/doctor/profile', { password: '123456' }), 'doctor self delete');
+    created.doctors = created.doctors.filter(id => id !== doctorId);
+    ok(await admin.delete(`/api/admin/patients/${tempOrderPatientId}`), 'delete temp order patient');
+    created.patients = created.patients.filter(id => id !== tempOrderPatientId);
+  });
+
+  await step('admin logout', async () => {
+    ok(await admin.post('/api/auth/logout', {}), 'admin logout');
+  });
+} finally {
+  await cleanupWithAdmin().catch(error => console.error(`cleanup warning: ${error.message}`));
+}
+
+console.log(JSON.stringify({ pass, fail, suffix }, null, 2));
+if (fail > 0) process.exit(1);

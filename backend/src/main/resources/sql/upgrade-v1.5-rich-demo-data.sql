@@ -465,6 +465,19 @@ SET mo.order_price = detail_sum.total_amount,
     mo.total_price = detail_sum.total_amount
 WHERE mo.order_id BETWEEN 20001 AND 20080;
 
+-- Order totals are derived data. Reconcile old and rich demo orders from
+-- details so the order header cannot disagree with its medication lines.
+UPDATE medication_orders mo
+JOIN (
+    SELECT order_id, SUM(subtotal) AS detail_total
+    FROM order_detail
+    GROUP BY order_id
+) detail_sum ON detail_sum.order_id = mo.order_id
+SET mo.order_price = detail_sum.detail_total,
+    mo.total_price = detail_sum.detail_total
+WHERE mo.order_price <> detail_sum.detail_total
+   OR mo.total_price <> detail_sum.detail_total;
+
 INSERT INTO appointments_cancelled (appointment_id, patient_id, doctor_id, department_name, doctor_name, location, appointment_date, status)
 WITH RECURSIVE seq(n) AS (
     SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 10
