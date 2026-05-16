@@ -135,6 +135,7 @@ public class AuthController {
         if (!result.isSuccess() || result.getPayload() == null) return;
         Object user = result.getPayload().get("user");
         String role = (String) result.getPayload().get("role");
+        clearLoginSession(session);
         if ("doctor".equals(role) && user instanceof Doctor doctor) {
             session.setAttribute("userId", doctor.getDoctorId());
             session.setAttribute("role", "doctor");
@@ -152,5 +153,14 @@ public class AuthController {
             session.setAttribute("role", "admin");
             session.setAttribute("adminUserId", admin.getAccountId());
         }
+    }
+
+    private void clearLoginSession(HttpSession session) {
+        session.removeAttribute("userId");
+        session.removeAttribute("role");
+        session.removeAttribute("doctorUserId");
+        session.removeAttribute("nurseUserId");
+        session.removeAttribute("patientUserId");
+        session.removeAttribute("adminUserId");
     }
 }

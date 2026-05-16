@@ -39,11 +39,12 @@
             <div class="nurse-row-actions">
               <el-button
                 size="small"
-                type="success"
-                :disabled="row.status !== '已签到'"
+                :type="queueAction(row).type"
+                :plain="queueAction(row).plain"
+                :disabled="queueAction(row).disabled"
                 @click="handleStart(row)"
               >
-                开始就诊
+                {{ queueAction(row).label }}
               </el-button>
             </div>
           </template>
@@ -101,6 +102,35 @@ const statusLabel = (status) => {
   return status === '待就诊' ? '未签到' : (status || '未签到')
 }
 
+const isExpired = (value) => {
+  if (!value) return false
+  return new Date(String(value).replace(' ', 'T')).getTime() < Date.now()
+}
+
+const queueAction = (row) => {
+  if (row.status === '已签到') {
+    return { label: '开始就诊', type: 'success', plain: false, disabled: false }
+  }
+  if (row.status === '待就诊') {
+    return isExpired(row.appointmentDate)
+      ? { label: '预约过期', type: 'info', plain: true, disabled: true }
+      : { label: '未签到', type: 'warning', plain: true, disabled: true }
+  }
+  if (row.status === '就诊中') {
+    return { label: '就诊中', type: 'primary', plain: true, disabled: true }
+  }
+  if (row.status === '住院中') {
+    return { label: '住院中', type: 'success', plain: true, disabled: true }
+  }
+  if (row.status === '已完成') {
+    return { label: '已完成就诊', type: 'info', plain: true, disabled: true }
+  }
+  if (row.status === '已出院') {
+    return { label: '已出院', type: 'info', plain: true, disabled: true }
+  }
+  return { label: '不可操作', type: 'info', plain: true, disabled: true }
+}
+
 const loadQueue = async () => {
   loading.value = true
   try {
@@ -117,6 +147,7 @@ const loadQueue = async () => {
 }
 
 const handleStart = async (row) => {
+  if (queueAction(row).disabled) return
   const res = await nurseApi.startConsultation(row.appointmentId)
   if (res?.success) {
     ElMessage.success(res.message || '已开始就诊')

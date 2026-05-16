@@ -8,26 +8,43 @@
 
         <form id="appointment-form" @submit.prevent="submitAppointment">
           <p class="p2">预约选择</p>
-          <span class="d1">科室</span>
-          <select id="department-select" v-model="selectedDept" class="drop1" name="department" @change="onDeptChange">
-            <option disabled value="">请选择科室</option>
-            <option v-for="dep in departments" :key="dep.departmentId" :value="dep.departmentId">
-              {{ dep.name }}
-            </option>
-          </select>
+          <div class="appointment-control-row">
+            <label class="appointment-field appointment-dept-field">
+              <span>科室</span>
+              <select id="department-select" v-model="selectedDept" class="drop1" name="department" @change="onDeptChange">
+                <option disabled value="">请选择科室</option>
+                <option v-for="dep in departments" :key="dep.departmentId" :value="dep.departmentId">
+                  {{ dep.name }}
+                </option>
+              </select>
+            </label>
 
-          <span class="d2">医生</span>
-          <select id="doctor-select" v-model="selectedDoctor" class="drop2" name="doctor" @change="clearNotice">
-            <option disabled value="">请选择医生</option>
-            <option v-for="doc in doctors" :key="doc.doctorId" :value="doc.doctorId">
-              {{ doc.name }}
-            </option>
-          </select>
+            <label class="appointment-field appointment-doctor-field">
+              <span>医生</span>
+              <select id="doctor-select" v-model="selectedDoctor" class="drop2" name="doctor" @change="clearNotice">
+                <option disabled value="">请选择医生</option>
+                <option v-for="doc in doctors" :key="doc.doctorId" :value="doc.doctorId">
+                  {{ doc.name }}
+                </option>
+              </select>
+            </label>
 
-          <span id="selected-label" class="d5">已选择：{{ selectedLabel }}</span>
-          <span class="d4">日期</span>
-          <input v-model="appointmentDate" class="d3" name="date1" type="date" :min="todayDate">
-          <input id="add" :disabled="submitting" type="submit" :value="submitting ? '新增中' : '新增'">
+            <span id="selected-label" class="appointment-selected">已选择：{{ selectedLabel || '未选择' }}</span>
+
+            <label class="appointment-field appointment-date-field">
+              <span>日期</span>
+              <input v-model="appointmentDate" class="d3" name="date1" type="date" :min="todayDate">
+            </label>
+
+            <label class="appointment-field appointment-time-field">
+              <span>时间</span>
+              <select v-model="appointmentTime" class="d3 appointment-time-select">
+                <option v-for="time in timeOptions" :key="time" :value="time">{{ time }}</option>
+              </select>
+            </label>
+
+            <input id="add" class="appointment-submit-btn" :disabled="submitting || !timeOptions.length" type="submit" :value="submitting ? '新增中' : '新增'">
+          </div>
         </form>
       </section>
 
@@ -106,7 +123,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import LegacyPatientLayout from '../../components/LegacyPatientLayout.vue'
 import { getDepartments, getDoctors } from '../../api/auth'
@@ -119,6 +136,10 @@ const loading = ref(false)
 const submitting = ref(false)
 const selectedDept = ref('')
 const selectedDoctor = ref('')
+const BUSINESS_START = '08:00'
+const BUSINESS_END = '17:30'
+const TODAY_END = '23:30'
+const SLOT_MINUTES = 30
 const toDateInputValue = (date) => {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -127,6 +148,7 @@ const toDateInputValue = (date) => {
 }
 const todayDate = toDateInputValue(new Date())
 const appointmentDate = ref(todayDate)
+const appointmentTime = ref('')
 const pagination = reactive({
   currentPage: 1,
   pageSize: 10
@@ -143,6 +165,61 @@ const pagedAppointments = computed(() => {
   const start = (pagination.currentPage - 1) * pagination.pageSize
   return appointments.value.slice(start, start + pagination.pageSize)
 })
+
+const timeToMinutes = (time) => {
+  const [hour, minute] = time.split(':').map(Number)
+  return hour * 60 + minute
+}
+
+const minutesToTime = (minutes) => {
+  const hour = String(Math.floor(minutes / 60)).padStart(2, '0')
+  const minute = String(minutes % 60).padStart(2, '0')
+  return `${hour}:${minute}`
+}
+
+const buildTimeSlots = (endTime) => {
+  const slots = []
+  for (let minute = timeToMinutes(BUSINESS_START); minute <= timeToMinutes(endTime); minute += SLOT_MINUTES) {
+    slots.push(minutesToTime(minute))
+  }
+  return slots
+}
+
+const allTimeSlots = computed(() => {
+  return buildTimeSlots(BUSINESS_END)
+})
+
+const minTodayTime = computed(() => {
+  const now = new Date()
+  const current = now.getHours() * 60 + now.getMinutes()
+  const nextSlot = Math.ceil((current + 1) / SLOT_MINUTES) * SLOT_MINUTES
+  return minutesToTime(Math.max(timeToMinutes(BUSINESS_START), nextSlot))
+})
+
+const timeOptions = computed(() => {
+  if (appointmentDate.value !== todayDate) return allTimeSlots.value
+  const minMinutes = timeToMinutes(minTodayTime.value)
+  return buildTimeSlots(TODAY_END).filter(time => timeToMinutes(time) >= minMinutes)
+})
+
+const buildAppointmentDateTime = () => {
+  const [year, month, day] = appointmentDate.value.split('-').map(Number)
+  const [hour, minute] = appointmentTime.value.split(':').map(Number)
+  return new Date(year, month - 1, day, hour, minute, 0)
+}
+
+const ensureValidAppointmentTime = () => {
+  if (!timeOptions.value.length) {
+    const tomorrow = new Date()
+    tomorrow.setDate(tomorrow.getDate() + 1)
+    appointmentDate.value = toDateInputValue(tomorrow)
+    appointmentTime.value = BUSINESS_START
+    return
+  }
+  if (!appointmentTime.value || !timeOptions.value.includes(appointmentTime.value)) {
+    appointmentTime.value = timeOptions.value[0]
+  }
+}
 
 const showNotice = (type, text) => {
   notice.value = { type, text }
@@ -202,12 +279,17 @@ const onDeptChange = async () => {
 }
 
 const submitAppointment = async () => {
-  if (!selectedDept.value || !selectedDoctor.value || !appointmentDate.value) {
-    showNotice('error', '请完整选择科室、医生和预约日期')
+  ensureValidAppointmentTime()
+  if (!selectedDept.value || !selectedDoctor.value || !appointmentDate.value || !appointmentTime.value) {
+    showNotice('error', '请完整选择科室、医生、预约日期和时间')
     return
   }
   if (appointmentDate.value < todayDate) {
     showNotice('error', '只能预约今天及以后的日期')
+    return
+  }
+  if (buildAppointmentDateTime().getTime() < Date.now()) {
+    showNotice('error', '不能预约过去的时间')
     return
   }
   submitting.value = true
@@ -215,7 +297,7 @@ const submitAppointment = async () => {
     const res = await patientApi.createAppointment({
       departmentId: selectedDept.value,
       doctorId: selectedDoctor.value,
-      appointmentDate: `${appointmentDate.value} 09:00:00`
+      appointmentDate: `${appointmentDate.value} ${appointmentTime.value}:00`
     })
     if (res?.success) {
       showNotice('info', res.message || '预约成功')
@@ -269,6 +351,9 @@ const deleteAppointment = async (appointment) => {
 }
 
 onMounted(async () => {
+  ensureValidAppointmentTime()
   await Promise.all([loadDepartments(), loadAppointments()])
 })
+
+watch(appointmentDate, ensureValidAppointmentTime)
 </script>

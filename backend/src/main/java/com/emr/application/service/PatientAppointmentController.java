@@ -31,7 +31,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class PatientAppointmentController {
 
-    private static final int DOCTOR_DAILY_LIMIT = 2;
+    private static final int DOCTOR_DAILY_LIMIT = 20;
 
     private final DepartmentMapper departmentMapper;
     private final DoctorMapper doctorMapper;

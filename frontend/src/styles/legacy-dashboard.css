@@ -461,14 +461,87 @@ a {
 }
 
 .legacy-workspace #appointment-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 12px;
+  display: block;
 }
 
 .legacy-workspace #appointment-form .p2 {
-  flex: 1 0 100%;
+  margin-bottom: 16px;
+}
+
+.legacy-workspace .appointment-control-row {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: end;
+  gap: 14px 16px;
+}
+
+.legacy-workspace .appointment-field {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.legacy-workspace .appointment-field span,
+.legacy-workspace .appointment-selected {
+  color: #334155;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.legacy-workspace .appointment-dept-field,
+.legacy-workspace .appointment-doctor-field {
+  grid-column: span 4;
+}
+
+.legacy-workspace .appointment-selected {
+  grid-column: span 4;
+  align-self: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.legacy-workspace .appointment-date-field {
+  grid-column: span 4;
+}
+
+.legacy-workspace .appointment-time-field {
+  grid-column: span 3;
+}
+
+.legacy-workspace .appointment-control-row .drop1,
+.legacy-workspace .appointment-control-row .drop2,
+.legacy-workspace .appointment-control-row .d3 {
+  width: 100%;
+}
+
+.legacy-workspace .appointment-time-select {
+  min-width: 110px;
+}
+
+.legacy-workspace .appointment-submit-btn {
+  grid-column: span 2;
+  min-width: 92px;
+  align-self: center;
+  justify-self: start;
+}
+
+@media (max-width: 1180px) {
+  .legacy-workspace .appointment-dept-field,
+  .legacy-workspace .appointment-doctor-field,
+  .legacy-workspace .appointment-date-field,
+  .legacy-workspace .appointment-time-field {
+    grid-column: span 6;
+  }
+
+  .legacy-workspace .appointment-selected {
+    grid-column: 1 / -1;
+  }
+
+  .legacy-workspace .appointment-submit-btn {
+    grid-column: span 3;
+  }
 }
 
 .legacy-workspace .drop1,
@@ -1395,9 +1468,22 @@ a {
     width: 100%;
   }
 
-  .legacy-workspace #appointment-form {
-    flex-wrap: wrap;
-    align-items: flex-start;
+  .legacy-workspace .appointment-control-row {
+    grid-template-columns: 1fr;
+    align-items: stretch;
+  }
+
+  .legacy-workspace .appointment-dept-field,
+  .legacy-workspace .appointment-doctor-field,
+  .legacy-workspace .appointment-selected,
+  .legacy-workspace .appointment-date-field,
+  .legacy-workspace .appointment-time-field,
+  .legacy-workspace .appointment-submit-btn {
+    grid-column: 1 / -1;
+  }
+
+  .legacy-workspace .appointment-field {
+    grid-template-columns: 54px minmax(0, 1fr);
   }
 
   .legacy-workspace .drop1,
