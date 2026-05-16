@@ -1,18 +1,13 @@
 package com.emr.application.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.emr.application.dto.ActionResult;
 import com.emr.domain.entity.Appointment;
 import com.emr.domain.entity.Doctor;
 import com.emr.domain.entity.DoctorAccount;
-import com.emr.domain.entity.MedicalRecord;
 import com.emr.infrastructure.mapper.AppointmentMapper;
 import com.emr.infrastructure.mapper.DoctorAccountMapper;
 import com.emr.infrastructure.mapper.DoctorMapper;
-import com.emr.infrastructure.mapper.DoctorNurseRelationMapper;
-import com.emr.infrastructure.mapper.MedicalRecordMapper;
-import com.emr.infrastructure.mapper.MedicationOrderMapper;
-import com.emr.infrastructure.mapper.OrderDetailMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,11 +22,7 @@ public class DoctorInfoController {
 
     private final DoctorMapper doctorMapper;
     private final DoctorAccountMapper doctorAccountMapper;
-    private final DoctorNurseRelationMapper doctorNurseRelationMapper;
     private final AppointmentMapper appointmentMapper;
-    private final MedicalRecordMapper medicalRecordMapper;
-    private final MedicationOrderMapper medicationOrderMapper;
-    private final OrderDetailMapper orderDetailMapper;
 
     @Transactional
     public ActionResult updateUserInfo(Long doctorId, String newContact, String oldPassword, String newPassword) {
@@ -62,14 +53,12 @@ public class DoctorInfoController {
         if (account == null) return ActionResult.fail("账户不存在");
         if (!verifyPassword(account, password)) return ActionResult.fail("密码验证失败");
 
-        orderDetailMapper.deleteByDoctorId(doctorId);
-        medicationOrderMapper.deleteByDoctorId(doctorId);
-        medicalRecordMapper.delete(new QueryWrapper<MedicalRecord>().eq("doctor_id", doctorId));
-        appointmentMapper.delete(new QueryWrapper<Appointment>().eq("doctor_id", doctorId));
-        doctorNurseRelationMapper.deleteByDoctorId(doctorId);
+        appointmentMapper.update(null, new UpdateWrapper<Appointment>()
+                .eq("doctor_id", doctorId)
+                .in("status", "待就诊", "已签到")
+                .set("status", "已取消"));
         doctorAccountMapper.deleteById(account.getAccountId());
-        doctorMapper.deleteById(doctorId);
-        return ActionResult.ok("账号注销成功");
+        return ActionResult.ok("账号注销成功，历史诊疗记录已保留");
     }
 
     public boolean verifyPassword(DoctorAccount account, String password) {

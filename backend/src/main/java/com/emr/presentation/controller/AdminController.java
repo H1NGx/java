@@ -59,6 +59,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -138,12 +140,16 @@ public class AdminController {
     public ActionResult getAppointments(@RequestParam(required = false) String q,
                                         @RequestParam(required = false) String status,
                                         @RequestParam(required = false) Long departmentId,
+                                        @RequestParam(required = false) String date,
                                         HttpSession session) {
         ActionResult denied = requireAdmin(session);
         if (denied != null) return denied;
         QueryWrapper<Appointment> wrapper = new QueryWrapper<>();
         if (!isBlank(status)) wrapper.eq("status", status);
         if (departmentId != null) wrapper.eq("department_id", departmentId);
+        LocalDate queryDate = parseOptionalDate(date);
+        if (!isBlank(date) && queryDate == null) return ActionResult.fail("日期格式错误");
+        if (queryDate != null) wrapper.apply("DATE(appointment_date) = {0}", queryDate.toString());
         List<Appointment> appointments = appointmentMapper.selectList(wrapper);
         attachAppointmentInfo(appointments);
         String keyword = asString(q);
@@ -315,20 +321,15 @@ public class AdminController {
     public ActionResult deleteDoctor(@PathVariable Long id, HttpSession session) {
         ActionResult denied = requireAdmin(session);
         if (denied != null) return denied;
-        if (doctorHasBusinessData(id)) return ActionResult.fail("该医生已有预约、病历或处方订单，不能删除");
-        doctorNurseRelationMapper.deleteByDoctorId(id);
-        doctorAccountMapper.delete(new QueryWrapper<DoctorAccount>().eq("doctor_id", id));
-        try {
-            int changed = doctorMapper.deleteById(id);
-            if (changed <= 0) {
-                TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
-                return ActionResult.fail("医生不存在");
-            }
-            return ActionResult.ok("医生已删除");
-        } catch (RuntimeException e) {
-            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
-            return ActionResult.fail("删除医生失败");
-        }
+        if (doctorMapper.selectById(id) == null) return ActionResult.fail("医生不存在");
+        appointmentMapper.update(null, new UpdateWrapper<Appointment>()
+                .eq("doctor_id", id)
+                .in("status", "待就诊", "已签到")
+                .set("status", "已取消"));
+        int changed = doctorAccountMapper.delete(new QueryWrapper<DoctorAccount>().eq("doctor_id", id));
+        return changed > 0
+                ? ActionResult.ok("医生账号已注销，历史诊疗记录已保留")
+                : ActionResult.ok("医生账号已处于注销状态");
     }
 
     @GetMapping("/nurses")
@@ -432,9 +433,11 @@ public class AdminController {
     public ActionResult deleteNurse(@PathVariable Long id, HttpSession session) {
         ActionResult denied = requireAdmin(session);
         if (denied != null) return denied;
-        if (nurseHasBusinessData(id)) return ActionResult.fail("该护士已有医生分配、签到、取药或护理记录，不能删除");
-        nurseAccountMapper.delete(new QueryWrapper<NurseAccount>().eq("nurse_id", id));
-        return deleteResult(() -> nurseMapper.deleteById(id), "护士已删除");
+        if (nurseMapper.selectById(id) == null) return ActionResult.fail("护士不存在");
+        int changed = nurseAccountMapper.delete(new QueryWrapper<NurseAccount>().eq("nurse_id", id));
+        return changed > 0
+                ? ActionResult.ok("护士账号已注销，历史护理记录已保留")
+                : ActionResult.ok("护士账号已处于注销状态");
     }
 
     @GetMapping("/patients")
@@ -468,27 +471,7 @@ public class AdminController {
     public ActionResult createPatient(@RequestBody Map<String, Object> body, HttpSession session) {
         ActionResult denied = requireAdmin(session);
         if (denied != null) return denied;
-        Patient patient = buildPatient(body);
-        if (isBlank(patient.getName())) return ActionResult.fail("患者姓名不能为空");
-        ActionResult validation = validatePatient(patient, null);
-        if (validation != null) return validation;
-        patientMapper.insert(patient);
-
-        PatientAccount account = new PatientAccount();
-        account.setPatientId(patient.getPatientId());
-        account.setUsername(patientUsername(body, patient.getPatientId()));
-        account.setPassword(accountPassword(body));
-        account.setLoginStatus("未登录");
-        if (!isPatientUsername(account.getUsername())) {
-            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
-            return ActionResult.fail("患者账号必须为p开头的7位账号，例如p000001");
-        }
-        if (patientAccountMapper.selectCount(new QueryWrapper<PatientAccount>().eq("username", account.getUsername())) > 0) {
-            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
-            return ActionResult.fail("患者登录账号已存在");
-        }
-        patientAccountMapper.insert(account);
-        return ActionResult.ok("患者已新增", Map.of("patient", patient, "account", account));
+        return ActionResult.fail("管理员不能新增患者账号，患者需自行注册");
     }
 
     @PutMapping("/patients/{id}")
@@ -496,11 +479,7 @@ public class AdminController {
                                       HttpSession session) {
         ActionResult denied = requireAdmin(session);
         if (denied != null) return denied;
-        Patient patient = buildPatient(body);
-        patient.setPatientId(id);
-        ActionResult validation = validatePatient(patient, id);
-        if (validation != null) return validation;
-        return mutationResult(patientMapper.updateById(patient), "患者已更新", "患者不存在或未变更");
+        return ActionResult.fail("管理员无权修改患者个人信息");
     }
 
     @PutMapping("/patients/{id}/password")
@@ -508,12 +487,7 @@ public class AdminController {
                                              HttpSession session) {
         ActionResult denied = requireAdmin(session);
         if (denied != null) return denied;
-        String password = accountPassword(body);
-        int changed = patientAccountMapper.update(null, new UpdateWrapper<PatientAccount>()
-                .eq("patient_id", id)
-                .set("password", password)
-                .set("login_status", "未登录"));
-        return changed > 0 ? ActionResult.ok("患者账号密码已重置") : ActionResult.fail("患者账号不存在");
+        return ActionResult.fail("管理员无权重置患者密码");
     }
 
     @DeleteMapping("/patients/{id}")
@@ -521,19 +495,7 @@ public class AdminController {
     public ActionResult deletePatient(@PathVariable Long id, HttpSession session) {
         ActionResult denied = requireAdmin(session);
         if (denied != null) return denied;
-        if (patientHasBusinessData(id)) return ActionResult.fail("该患者已有预约、住院、病历或订单，不能删除");
-        patientAccountMapper.delete(new QueryWrapper<PatientAccount>().eq("patient_id", id));
-        try {
-            int changed = patientMapper.deleteById(id);
-            if (changed <= 0) {
-                TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
-                return ActionResult.fail("患者不存在");
-            }
-            return ActionResult.ok("患者已删除");
-        } catch (RuntimeException e) {
-            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
-            return ActionResult.fail("删除患者失败");
-        }
+        return ActionResult.fail("管理员无权删除患者账号");
     }
 
     @GetMapping("/drugs")
@@ -1075,6 +1037,15 @@ public class AdminController {
         if (value instanceof BigDecimal decimal) return decimal;
         if (value instanceof Number number) return BigDecimal.valueOf(number.doubleValue());
         return new BigDecimal(value.toString().trim());
+    }
+
+    private LocalDate parseOptionalDate(String value) {
+        if (isBlank(value)) return null;
+        try {
+            return LocalDate.parse(value.trim());
+        } catch (DateTimeParseException ex) {
+            return null;
+        }
     }
 
     private boolean isBlank(String value) {

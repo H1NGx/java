@@ -9,6 +9,7 @@ import com.emr.infrastructure.mapper.AppointmentMapper;
 import com.emr.infrastructure.mapper.AdmissionRecordMapper;
 import com.emr.infrastructure.mapper.CheckInRecordMapper;
 import com.emr.infrastructure.mapper.DepartmentMapper;
+import com.emr.infrastructure.mapper.DoctorAccountMapper;
 import com.emr.infrastructure.mapper.DoctorMapper;
 import com.emr.infrastructure.mapper.DoctorNurseRelationMapper;
 import com.emr.infrastructure.mapper.MedicalRecordMapper;
@@ -35,6 +36,7 @@ public class PatientAppointmentController {
 
     private final DepartmentMapper departmentMapper;
     private final DoctorMapper doctorMapper;
+    private final DoctorAccountMapper doctorAccountMapper;
     private final AppointmentMapper appointmentMapper;
     private final DoctorNurseRelationMapper doctorNurseRelationMapper;
     private final CheckInRecordMapper checkInRecordMapper;
@@ -56,8 +58,14 @@ public class PatientAppointmentController {
         if (department == null) return ActionResult.fail("科室不存在");
         Doctor doctor = doctorMapper.selectById(doctorId);
         if (doctor == null) return ActionResult.fail("医生不存在");
+        if (doctorAccountMapper.getByDoctorId(doctorId) == null) {
+            return ActionResult.fail("该医生账号已注销，不能预约");
+        }
         if (!departmentId.equals(doctor.getDepartmentId())) {
             return ActionResult.fail("所选医生不属于该科室");
+        }
+        if (doctorNurseRelationMapper.countActiveNursesByDoctorId(doctorId) != 1) {
+            return ActionResult.fail("医生负责护士配置异常，请联系管理员");
         }
 
         String dateStr = appointmentDate.toLocalDate().toString();
@@ -99,7 +107,7 @@ public class PatientAppointmentController {
             return ActionResult.fail("只有待就诊预约可以签到");
         }
 
-        List<Long> nurseIds = doctorNurseRelationMapper.getNurseIdsByDoctorId(appointment.getDoctorId());
+        List<Long> nurseIds = doctorNurseRelationMapper.getActiveNurseIdsByDoctorId(appointment.getDoctorId());
         if (nurseIds.size() != 1) {
             return ActionResult.fail("医生负责护士配置异常，请联系管理员");
         }

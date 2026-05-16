@@ -113,6 +113,16 @@
           <el-option label="住院中" value="住院中" />
           <el-option label="已出院" value="已出院" />
         </el-select>
+        <el-date-picker
+          v-if="activeResource === 'appointments'"
+          v-model="filters.date"
+          class="admin-filter-control"
+          type="date"
+          value-format="YYYY-MM-DD"
+          placeholder="预约日期"
+          clearable
+          @change="loadResource()"
+        />
         <el-checkbox
           v-if="activeResource === 'drugs'"
           v-model="filters.lowStock"
@@ -161,7 +171,12 @@
             <span v-else>{{ row[column.prop] ?? '-' }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" fixed="right" :width="activeResource === 'appointments' ? 150 : 250">
+        <el-table-column
+          v-if="showActionColumn"
+          label="操作"
+          fixed="right"
+          :width="activeResource === 'appointments' ? 150 : 250"
+        >
           <template #default="{ row }">
             <div v-if="activeResource === 'appointments'" class="admin-row-actions">
               <el-button
@@ -183,7 +198,9 @@
               >
                 重置密码
               </el-button>
-              <el-button size="small" type="danger" @click="removeRow(row)">删除</el-button>
+              <el-button size="small" type="danger" @click="removeRow(row)">
+                {{ ['doctors', 'nurses'].includes(activeResource) ? '注销账号' : '删除' }}
+              </el-button>
             </div>
           </template>
         </el-table-column>
@@ -380,6 +397,7 @@ const resourceConfigs = [
     title: '患者',
     payloadKey: 'patients',
     idKey: 'patientId',
+    readonly: true,
     columns: [
       { prop: 'patientId', label: '编号', width: 90 },
       { prop: 'name', label: '姓名' },
@@ -389,15 +407,7 @@ const resourceConfigs = [
       { prop: 'idCard', label: '身份证号', width: 180 },
       { prop: 'username', label: '登录账号', width: 120 }
     ],
-    fields: [
-      { prop: 'name', label: '姓名', required: true },
-      { prop: 'age', label: '年龄', type: 'number', min: 0 },
-      { prop: 'gender', label: '性别', type: 'select', options: ['男', '女'] },
-      { prop: 'contact', label: '联系方式' },
-      { prop: 'idCard', label: '身份证号', required: true },
-      { prop: 'username', label: '登录账号（留空自动生成）', createOnly: true },
-      { prop: 'password', label: '初始密码', createOnly: true }
-    ]
+    fields: []
   },
   {
     resource: 'drugs',
@@ -478,6 +488,7 @@ const filters = reactive({
   departmentId: null,
   gender: '',
   status: '',
+  date: '',
   lowStock: false,
   availableOnly: false
 })
@@ -499,6 +510,7 @@ const currentAdminName = computed(() => {
 
 const activeConfig = computed(() => resourceConfigs.find(item => item.resource === activeResource.value))
 const activeRows = computed(() => rows[activeResource.value] || [])
+const showActionColumn = computed(() => activeResource.value === 'appointments' || !activeConfig.value.readonly)
 const pagedRows = computed(() => {
   const start = (pagination.currentPage - 1) * pagination.pageSize
   return activeRows.value.slice(start, start + pagination.pageSize)
@@ -610,6 +622,7 @@ const buildQuery = (resource) => {
   if (resource === 'appointments') {
     if (filters.departmentId) query.departmentId = filters.departmentId
     if (filters.status) query.status = filters.status
+    if (filters.date) query.date = filters.date
   }
   if (resource === 'drugs' && filters.lowStock) query.lowStock = true
   if (resource === 'wards' && filters.availableOnly) query.availableOnly = true
@@ -621,6 +634,7 @@ const resetFilters = async () => {
   filters.departmentId = null
   filters.gender = ''
   filters.status = ''
+  filters.date = ''
   filters.lowStock = false
   filters.availableOnly = false
   pagination.currentPage = 1
@@ -632,6 +646,7 @@ const clearFilters = () => {
   filters.departmentId = null
   filters.gender = ''
   filters.status = ''
+  filters.date = ''
   filters.lowStock = false
   filters.availableOnly = false
   pagination.currentPage = 1
@@ -741,8 +756,12 @@ const submitForm = async () => {
 const removeRow = async (row) => {
   const config = activeConfig.value
   try {
-    await ElMessageBox.confirm(`确定删除该${config.title}吗？`, '删除确认', {
-      confirmButtonText: '删除',
+    const isAccountDeactivation = ['doctors', 'nurses'].includes(activeResource.value)
+    await ElMessageBox.confirm(
+      isAccountDeactivation ? `确定注销该${config.title}账号吗？历史业务记录会保留。` : `确定删除该${config.title}吗？`,
+      isAccountDeactivation ? '注销确认' : '删除确认',
+      {
+      confirmButtonText: isAccountDeactivation ? '注销账号' : '删除',
       cancelButtonText: '取消',
       type: 'warning'
     })
@@ -751,7 +770,7 @@ const removeRow = async (row) => {
   }
   const res = await deleteAdminResource(config.resource, row[config.idKey])
   if (res.success) {
-    showFeedback('success', res.message || '删除成功')
+    showFeedback('success', res.message || (isAccountDeactivation ? '账号已注销' : '删除成功'))
     await loadResource(config.resource)
     await loadSummary()
   } else {

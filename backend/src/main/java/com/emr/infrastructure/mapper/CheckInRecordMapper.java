@@ -3,6 +3,7 @@ package com.emr.infrastructure.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.emr.domain.entity.Appointment;
 import com.emr.domain.entity.CheckInRecord;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -57,4 +58,13 @@ public interface CheckInRecordMapper extends BaseMapper<CheckInRecord> {
     int updateStatusAndTimeByAppointmentId(@Param("appointmentId") Long appointmentId,
                                            @Param("status") String status,
                                            @Param("checkInTime") LocalDateTime checkInTime);
+
+    @Delete("DELETE FROM check_in_records WHERE patient_id = #{patientId}")
+    int deleteByPatientId(@Param("patientId") Long patientId);
+
+    @Delete("DELETE FROM check_in_records WHERE doctor_id = #{doctorId}")
+    int deleteByDoctorId(@Param("doctorId") Long doctorId);
+
+    @Delete("DELETE FROM check_in_records WHERE nurse_id = #{nurseId}")
+    int deleteByNurseId(@Param("nurseId") Long nurseId);
 }

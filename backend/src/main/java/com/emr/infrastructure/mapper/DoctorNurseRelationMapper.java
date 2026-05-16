@@ -15,6 +15,16 @@ public interface DoctorNurseRelationMapper extends BaseMapper<DoctorNurseRelatio
     @Select("SELECT nurse_id FROM doctor_nurse_relations WHERE doctor_id = #{doctorId} ORDER BY nurse_id")
     List<Long> getNurseIdsByDoctorId(@Param("doctorId") Long doctorId);
 
+    @Select("SELECT r.nurse_id FROM doctor_nurse_relations r " +
+            "JOIN n_account na ON na.nurse_id = r.nurse_id " +
+            "WHERE r.doctor_id = #{doctorId} ORDER BY r.nurse_id")
+    List<Long> getActiveNurseIdsByDoctorId(@Param("doctorId") Long doctorId);
+
+    @Select("SELECT COUNT(1) FROM doctor_nurse_relations r " +
+            "JOIN n_account na ON na.nurse_id = r.nurse_id " +
+            "WHERE r.doctor_id = #{doctorId}")
+    int countActiveNursesByDoctorId(@Param("doctorId") Long doctorId);
+
     @Select("SELECT doctor_id FROM doctor_nurse_relations WHERE nurse_id = #{nurseId} ORDER BY doctor_id")
     List<Long> getDoctorIdsByNurseId(@Param("nurseId") Long nurseId);
 

@@ -25,11 +25,6 @@
               </select>
             </label>
 
-            <div id="selected-label" class="appointment-selected">
-              <span class="selected-caption">当前选择</span>
-              <strong>{{ selectedLabel || '未选择科室和医生' }}</strong>
-            </div>
-
             <label class="appointment-field appointment-date-field">
               <span>日期</span>
               <input v-model="appointmentDate" class="d3" name="date1" type="date" :min="todayDate">
@@ -154,12 +149,6 @@ const appointmentTime = ref('')
 const pagination = reactive({
   currentPage: 1,
   pageSize: 10
-})
-
-const selectedLabel = computed(() => {
-  const dep = departments.value.find(item => String(item.departmentId) === String(selectedDept.value))
-  const doc = doctors.value.find(item => String(item.doctorId) === String(selectedDoctor.value))
-  return `${dep?.name || ''} ${doc?.name || ''}`.trim()
 })
 
 const pagedAppointments = computed(() => {

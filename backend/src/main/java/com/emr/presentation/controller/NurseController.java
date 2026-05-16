@@ -22,6 +22,7 @@ import com.emr.infrastructure.mapper.OrderDetailMapper;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -90,6 +91,21 @@ public class NurseController {
         }
 
         return ActionResult.ok("个人信息修改成功");
+    }
+
+    @DeleteMapping("/profile")
+    @Transactional
+    public ActionResult deleteProfile(@RequestBody Map<String, String> body, HttpSession session) {
+        Long nurseId = getNurseId(session);
+        if (nurseId == null) return ActionResult.fail("无护士权限");
+        NurseAccount account = nurseAccountMapper.getByNurseId(nurseId);
+        if (account == null) return ActionResult.fail("账户不存在");
+        if (!account.verifyPassword(body == null ? null : body.get("password"))) {
+            return ActionResult.fail("密码验证失败");
+        }
+        nurseAccountMapper.deleteById(account.getAccountId());
+        session.invalidate();
+        return ActionResult.ok("账号注销成功，历史护理记录已保留");
     }
 
     @GetMapping("/check-ins/today")

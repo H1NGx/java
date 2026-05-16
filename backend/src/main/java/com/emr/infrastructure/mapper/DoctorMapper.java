@@ -11,7 +11,12 @@ import java.util.List;
 @Mapper
 public interface DoctorMapper extends BaseMapper<Doctor> {
 
-    @Select("SELECT * FROM doctors WHERE department_id = #{departmentId}")
+    @Select("SELECT DISTINCT d.* FROM doctors d " +
+            "JOIN d_account da ON da.doctor_id = d.doctor_id " +
+            "JOIN doctor_nurse_relations r ON r.doctor_id = d.doctor_id " +
+            "JOIN n_account na ON na.nurse_id = r.nurse_id " +
+            "WHERE d.department_id = #{departmentId} " +
+            "ORDER BY d.doctor_id")
     List<Doctor> getDoctorsByDeptId(@Param("departmentId") Long departmentId);
 
     @Select("SELECT d.*, dept.name AS department_name " +

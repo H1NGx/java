@@ -107,7 +107,9 @@ public class AuthController {
         if (departmentId != null) {
             return doctorMapper.getDoctorsByDeptId(departmentId);
         }
-        return doctorMapper.selectList(null);
+        return departmentMapper.selectList(null).stream()
+                .flatMap(department -> doctorMapper.getDoctorsByDeptId(department.getDepartmentId()).stream())
+                .toList();
     }
 
     @GetMapping("/user/info")

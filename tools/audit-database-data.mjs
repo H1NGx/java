@@ -63,21 +63,21 @@ const textChecks = [
 const issueSql = `
 SELECT 'scale_department_mismatch' AS check_item, IF(COUNT(*) = 20, 0, 1) AS bad_count FROM department
 UNION ALL SELECT 'scale_ward_mismatch', IF(COUNT(*) = 40, 0, 1) FROM wards
-UNION ALL SELECT 'scale_patient_mismatch', IF(COUNT(*) = 200, 0, 1) FROM patients
+UNION ALL SELECT 'scale_patient_mismatch', IF(COUNT(*) = 1000, 0, 1) FROM patients
 UNION ALL SELECT 'scale_doctor_mismatch', IF(COUNT(*) = 100, 0, 1) FROM doctors
 UNION ALL SELECT 'scale_nurse_mismatch', IF(COUNT(*) = 60, 0, 1) FROM nurses
 UNION ALL SELECT 'scale_pharmacy_mismatch', IF(COUNT(*) = 10, 0, 1) FROM pharmacies
 UNION ALL SELECT 'scale_medication_mismatch', IF(COUNT(*) = 80, 0, 1) FROM medications
-UNION ALL SELECT 'scale_appointment_mismatch', IF(COUNT(*) = 800, 0, 1) FROM appointments
-UNION ALL SELECT 'scale_cancelled_appointment_mismatch', IF(COUNT(*) = 200, 0, 1) FROM appointments_cancelled
-UNION ALL SELECT 'scale_check_in_mismatch', IF(COUNT(*) = 560, 0, 1) FROM check_in_records
-UNION ALL SELECT 'scale_admission_mismatch', IF(COUNT(*) = 130, 0, 1) FROM admission_records
-UNION ALL SELECT 'scale_medical_record_mismatch', IF(COUNT(*) = 500, 0, 1) FROM medical_records
-UNION ALL SELECT 'scale_medication_order_mismatch', IF(COUNT(*) = 500, 0, 1) FROM medication_orders
-UNION ALL SELECT 'scale_order_detail_mismatch', IF(COUNT(*) = 1500, 0, 1) FROM order_detail
-UNION ALL SELECT 'scale_nursing_record_mismatch', IF(COUNT(*) = 390, 0, 1) FROM nursing_records
+UNION ALL SELECT 'scale_appointment_mismatch', IF(COUNT(*) = 4000, 0, 1) FROM appointments
+UNION ALL SELECT 'scale_cancelled_appointment_mismatch', IF(COUNT(*) = 1000, 0, 1) FROM appointments_cancelled
+UNION ALL SELECT 'scale_check_in_mismatch', IF(COUNT(*) = 2800, 0, 1) FROM check_in_records
+UNION ALL SELECT 'scale_admission_mismatch', IF(COUNT(*) = 650, 0, 1) FROM admission_records
+UNION ALL SELECT 'scale_medical_record_mismatch', IF(COUNT(*) = 2500, 0, 1) FROM medical_records
+UNION ALL SELECT 'scale_medication_order_mismatch', IF(COUNT(*) = 2500, 0, 1) FROM medication_orders
+UNION ALL SELECT 'scale_order_detail_mismatch', IF(COUNT(*) = 7500, 0, 1) FROM order_detail
+UNION ALL SELECT 'scale_nursing_record_mismatch', IF(COUNT(*) = 1950, 0, 1) FROM nursing_records
 UNION ALL SELECT 'scale_doctor_nurse_relation_mismatch', IF(COUNT(*) = 100, 0, 1) FROM doctor_nurse_relations
-UNION ALL SELECT 'scale_admission_nurse_relation_mismatch', IF(COUNT(*) = 390, 0, 1) FROM admission_nurse_relations
+UNION ALL SELECT 'scale_admission_nurse_relation_mismatch', IF(COUNT(*) = 1950, 0, 1) FROM admission_nurse_relations
 UNION ALL SELECT 'bad_department_required_fields', COUNT(*) FROM department WHERE name IS NULL OR TRIM(name) = '' OR location IS NULL OR TRIM(location) = '' OR contact IS NULL OR TRIM(contact) = ''
 UNION ALL SELECT 'bad_ward_required_fields', COUNT(*) FROM wards WHERE type IS NULL OR TRIM(type) = '' OR location IS NULL OR TRIM(location) = '' OR total_capacity IS NULL OR available_beds IS NULL OR cost IS NULL
 UNION ALL SELECT 'bad_patient_required_fields', COUNT(*) FROM patients WHERE name IS NULL OR TRIM(name) = '' OR age IS NULL OR gender IS NULL OR TRIM(gender) = '' OR contact IS NULL OR TRIM(contact) = '' OR id_card IS NULL OR TRIM(id_card) = ''
@@ -118,14 +118,14 @@ UNION ALL SELECT 'invalid_admission_status', COUNT(*) FROM admission_records WHE
 UNION ALL SELECT 'invalid_medical_record_status', COUNT(*) FROM medical_records WHERE status NOT IN ('就诊中', '住院中', '已完成', '已出院')
 UNION ALL SELECT 'invalid_order_status', COUNT(*) FROM medication_orders WHERE status NOT IN ('待取药', '已完成', '已取消') OR pickup_status NOT IN ('未取药', '待取药', '已取药')
 UNION ALL SELECT 'invalid_admission_nurse_status', COUNT(*) FROM admission_nurse_relations WHERE status NOT IN ('在护', '已结束')
-UNION ALL SELECT 'bad_2026_date_scope',
-    (SELECT COUNT(*) FROM appointments WHERE YEAR(appointment_date) <> 2026)
-    + (SELECT COUNT(*) FROM appointments_cancelled WHERE YEAR(appointment_date) <> 2026)
-    + (SELECT COUNT(*) FROM check_in_records WHERE YEAR(check_in_date) <> 2026 OR YEAR(check_in_time) <> 2026)
-    + (SELECT COUNT(*) FROM admission_records WHERE YEAR(admission_date) <> 2026 OR (discharge_date IS NOT NULL AND YEAR(discharge_date) <> 2026))
-    + (SELECT COUNT(*) FROM medical_records WHERE YEAR(record_date) <> 2026 OR (end_at IS NOT NULL AND YEAR(end_at) <> 2026))
-    + (SELECT COUNT(*) FROM medication_orders WHERE YEAR(order_date) <> 2026 OR (pickup_time IS NOT NULL AND YEAR(pickup_time) <> 2026))
-    + (SELECT COUNT(*) FROM nursing_records WHERE YEAR(care_time) <> 2026)
+UNION ALL SELECT 'bad_20260501_20260520_date_scope',
+    (SELECT COUNT(*) FROM appointments WHERE appointment_date NOT BETWEEN '2026-05-01 00:00:00' AND '2026-05-20 23:59:59')
+    + (SELECT COUNT(*) FROM appointments_cancelled WHERE appointment_date NOT BETWEEN '2026-05-01 00:00:00' AND '2026-05-20 23:59:59')
+    + (SELECT COUNT(*) FROM check_in_records WHERE check_in_date NOT BETWEEN '2026-05-01' AND '2026-05-20' OR check_in_time NOT BETWEEN '2026-05-01 00:00:00' AND '2026-05-20 23:59:59')
+    + (SELECT COUNT(*) FROM admission_records WHERE admission_date NOT BETWEEN '2026-05-01 00:00:00' AND '2026-05-20 23:59:59' OR (discharge_date IS NOT NULL AND discharge_date NOT BETWEEN '2026-05-01 00:00:00' AND '2026-05-20 23:59:59'))
+    + (SELECT COUNT(*) FROM medical_records WHERE record_date NOT BETWEEN '2026-05-01 00:00:00' AND '2026-05-20 23:59:59' OR (end_at IS NOT NULL AND end_at NOT BETWEEN '2026-05-01 00:00:00' AND '2026-05-20 23:59:59'))
+    + (SELECT COUNT(*) FROM medication_orders WHERE order_date NOT BETWEEN '2026-05-01 00:00:00' AND '2026-05-20 23:59:59' OR (pickup_time IS NOT NULL AND pickup_time NOT BETWEEN '2026-05-01 00:00:00' AND '2026-05-20 23:59:59'))
+    + (SELECT COUNT(*) FROM nursing_records WHERE care_time NOT BETWEEN '2026-05-01 00:00:00' AND '2026-05-20 23:59:59')
 UNION ALL SELECT 'bad_numeric_values',
     (SELECT COUNT(*) FROM wards WHERE total_capacity <= 0 OR available_beds < 0 OR available_beds > total_capacity OR cost < 0)
     + (SELECT COUNT(*) FROM medications WHERE price < 0 OR stock < 0)

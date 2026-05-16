@@ -198,8 +198,8 @@ try {
   await step('admin summary read', async () => {
     const result = ok(await admin.get('/api/admin/summary'), 'admin summary');
     const summary = result.payload.summary;
-    assert(summary.patientCount >= 100, 'patient count did not include rich seed');
-    assert(summary.appointmentCount >= 80, 'appointment count did not include rich seed');
+    assert(summary.patientCount >= 1000, 'patient count did not include rich seed');
+    assert(summary.appointmentCount >= 4000, 'appointment count did not include rich seed');
   });
 
   await step('same browser multi-role permissions retained', async () => {
@@ -234,6 +234,7 @@ try {
   });
 
   let adminNurseId;
+  let adminNurseUsername;
   await step('admin nurse CRUD and password reset', async () => {
     let result = ok(await admin.post('/api/admin/nurses', {
       departmentId: 1,
@@ -245,6 +246,7 @@ try {
       password: '123456'
     }), 'create nurse');
     adminNurseId = result.payload.nurse.nurseId;
+    adminNurseUsername = result.payload.account.username;
     created.nurses.push(adminNurseId);
     result = ok(await admin.get(`/api/admin/nurses?q=${suffix}`), 'query nurse');
     assert(asArray(result.payload.nurses).some(item => item.nurseId === adminNurseId), 'created nurse not found');
@@ -260,6 +262,7 @@ try {
   });
 
   let adminDoctorId;
+  let adminDoctorUsername;
   await step('admin doctor CRUD, password reset, nurse assignment', async () => {
     let result = ok(await admin.post('/api/admin/doctors', {
       departmentId: 1,
@@ -272,6 +275,7 @@ try {
       nurseIds: [adminNurseId]
     }), 'create doctor');
     adminDoctorId = result.payload.doctor.doctorId;
+    adminDoctorUsername = result.payload.account.username;
     created.doctors.push(adminDoctorId);
     result = ok(await admin.get(`/api/admin/doctors?q=${suffix}`), 'query doctor');
     const doctor = asArray(result.payload.doctors).find(item => item.doctorId === adminDoctorId);
@@ -304,33 +308,38 @@ try {
   await step('admin doctor and nurse delete', async () => {
     ok(await admin.delete(`/api/admin/doctors/${adminDoctorId}`), 'delete doctor');
     created.doctors = created.doctors.filter(id => id !== adminDoctorId);
+    expectedFail(await new Client('admin-deleted-doctor-login').post('/api/auth/staff/login', {
+      username: adminDoctorUsername,
+      password: '654321'
+    }), 'admin-deleted doctor login should fail');
     ok(await admin.delete(`/api/admin/nurses/${adminNurseId}`), 'delete nurse');
     created.nurses = created.nurses.filter(id => id !== adminNurseId);
+    expectedFail(await new Client('admin-deleted-nurse-login').post('/api/auth/staff/login', {
+      username: adminNurseUsername,
+      password: '654321'
+    }), 'admin-deleted nurse login should fail');
   });
 
-  await step('admin patient CRUD and password reset', async () => {
-    let result = ok(await admin.post('/api/admin/patients', {
+  await step('admin patient read-only policy', async () => {
+    let result = ok(await admin.get(`/api/admin/patients?q=${encodeURIComponent('患者001')}`), 'query patient');
+    assert(asArray(result.payload.patients).some(item => item.patientId === 1), 'seed patient not found');
+    expectedFail(await admin.post('/api/admin/patients', {
       name: `REGTEST_PATIENT_${suffix}`,
       age: 33,
       gender: MALE,
       contact: `1399${suffix}`,
       idCard: `310101199001${suffix.padStart(6, '0')}`,
       password: '123456'
-    }), 'create patient');
-    const id = result.payload.patient.patientId;
-    created.patients.push(id);
-    result = ok(await admin.get(`/api/admin/patients?q=${suffix}`), 'query patient');
-    assert(asArray(result.payload.patients).some(item => item.patientId === id), 'created patient not found');
-    ok(await admin.put(`/api/admin/patients/${id}`, {
+    }), 'admin cannot create patient');
+    expectedFail(await admin.put('/api/admin/patients/1', {
       name: `REGTEST_PATIENT_${suffix}_UPD`,
       age: 34,
       gender: MALE,
       contact: `1398${suffix}`,
       idCard: `310101199001${suffix.padStart(6, '0')}`
-    }), 'update patient');
-    ok(await admin.put(`/api/admin/patients/${id}/password`, { password: '654321' }), 'reset patient password');
-    ok(await admin.delete(`/api/admin/patients/${id}`), 'delete patient');
-    created.patients = created.patients.filter(item => item !== id);
+    }), 'admin cannot update patient');
+    expectedFail(await admin.put('/api/admin/patients/1/password', { password: '654321' }), 'admin cannot reset patient password');
+    expectedFail(await admin.delete('/api/admin/patients/1'), 'admin cannot delete patient');
   });
 
   await step('admin drug CRUD', async () => {
@@ -437,14 +446,14 @@ try {
     result = ok(await patientMain.post('/api/patient/appointments', {
       doctorId: 1,
       departmentId: 1,
-      appointmentDate: '2026-12-20 09:00:00'
+      appointmentDate: '2026-05-18 09:00:00'
     }), 'patient create appointment');
     const appointmentId = result.payload.appointmentId;
     patientMainAppointments.push(appointmentId);
     expectedFail(await patientMain.post('/api/patient/appointments', {
       doctorId: 1,
       departmentId: 1,
-      appointmentDate: '2026-12-20 10:00:00'
+      appointmentDate: '2026-05-18 10:00:00'
     }), 'duplicate patient doctor day rejected');
     result = ok(await patientMain.get('/api/patient/appointments'), 'patient appointment list after create');
     assert(asArray(result.payload.appointments).some(item => item.appointmentId === appointmentId), 'created appointment not listed');
@@ -454,11 +463,13 @@ try {
     result = ok(await patientMain.post('/api/patient/appointments', {
       doctorId: 1,
       departmentId: 1,
-      appointmentDate: '2026-12-21 09:00:00'
+      appointmentDate: '2026-05-19 09:00:00'
     }), 'patient create appointment for admin cancel');
     const adminCancelAppointmentId = result.payload.appointmentId;
     patientMainAppointments.push(adminCancelAppointmentId);
-    ok(await admin.get(`/api/admin/appointments?status=${encodeURIComponent(PENDING_VISIT)}&departmentId=1`), 'admin appointment query');
+    result = ok(await admin.get(`/api/admin/appointments?status=${encodeURIComponent(PENDING_VISIT)}&departmentId=1&date=2026-05-19`), 'admin appointment query by status department date');
+    assert(asArray(result.payload.appointments).every(item => String(item.appointmentDate).startsWith('2026-05-19')),
+      'admin appointment date filter returned another date');
     ok(await admin.put(`/api/admin/appointments/${adminCancelAppointmentId}/cancel`, {}), 'admin cancel appointment');
     ok(await patientMain.delete(`/api/patient/appointments/${adminCancelAppointmentId}`), 'patient delete admin-cancelled appointment');
     patientMainAppointments = patientMainAppointments.filter(id => id !== adminCancelAppointmentId);
@@ -521,7 +532,7 @@ try {
       'doctor default appointment list contains non-today appointments');
     assert(defaultAppointments.every(item => !CLOSED_APPOINTMENT_STATUSES.has(item.status)),
       'doctor default appointment list contains closed appointments');
-    result = ok(await doctorOne.get('/api/doctor/appointments?date=2026-04-05'), 'doctor past appointments filtered');
+    result = ok(await doctorOne.get('/api/doctor/appointments?date=2026-05-01'), 'doctor past appointments filtered');
     assert(asArray(result.payload.appointments).every(item => !CLOSED_APPOINTMENT_STATUSES.has(item.status)),
       'doctor appointment list contains completed or discharged appointments');
     expectedFail(await doctorOne.post('/api/doctor/drug-orders', {
@@ -537,8 +548,8 @@ try {
     ok(await doctor.post('/api/auth/staff/login', { username: 'dc000003', password: '123456' }), 'doctor login');
     result = ok(await doctor.get('/api/doctor/appointments?date=2026-05-16'), 'doctor appointments by date');
     const started = asArray(result.payload.appointments)
-      .find(item => item.appointmentId === 453 && item.status === IN_CONSULTATION);
-    assert(started, 'started appointment 453 not found for doctor');
+      .find(item => item.appointmentId === 2053 && item.status === IN_CONSULTATION);
+    assert(started, 'started appointment 2053 not found for doctor');
     result = ok(await doctor.post('/api/doctor/prescriptions', {
       patientId: started.patientId,
       appointmentId: started.appointmentId,
@@ -566,16 +577,18 @@ try {
   });
 
   await step('temp doctor drug order CRUD and self delete', async () => {
-    let result = ok(await admin.post('/api/admin/patients', {
+    const tempOrderPatient = new Client('temp-order-patient');
+    let result = ok(await tempOrderPatient.post('/api/auth/patient/register', {
       name: `REGTEST_ORDER_PATIENT_${suffix}`,
       age: 41,
       gender: MALE,
       contact: `1359${suffix}`,
       idCard: `330101198001${suffix.padStart(6, '0')}`,
-      password: '123456'
-    }), 'create temp order patient');
-    const tempOrderPatientId = result.payload.patient.patientId;
-    created.patients.push(tempOrderPatientId);
+      password: '123456',
+      confirmPassword: '123456'
+    }), 'register temp order patient');
+    const tempOrderPatientId = result.payload.patientId;
+    const tempOrderPatientUsername = result.payload.username;
     result = ok(await admin.post('/api/admin/doctors', {
       departmentId: 1,
       name: `REGTEST_ORDER_DOCTOR_${suffix}`,
@@ -610,8 +623,47 @@ try {
     ok(await tempOrderDoctor.put(`/api/doctor/drug-orders/${orderId}/cancel`, {}), 'doctor cancel drug order');
     ok(await tempOrderDoctor.delete('/api/doctor/profile', { password: '123456' }), 'doctor self delete');
     created.doctors = created.doctors.filter(id => id !== doctorId);
-    ok(await admin.delete(`/api/admin/patients/${tempOrderPatientId}`), 'delete temp order patient');
-    created.patients = created.patients.filter(id => id !== tempOrderPatientId);
+    expectedFail(await new Client('temp-order-deleted-doctor-login').post('/api/auth/staff/login', {
+      username: doctorUsername,
+      password: '123456'
+    }), 'self-deleted doctor login should fail');
+    ok(await tempOrderPatient.post('/api/auth/patient/login', {
+      username: tempOrderPatientUsername,
+      password: '123456'
+    }), 'temp order patient login');
+    ok(await tempOrderPatient.delete('/api/patient/profile', { password: '123456' }), 'temp order patient self delete');
+    expectedFail(await new Client('temp-order-deleted-patient-login').post('/api/auth/patient/login', {
+      username: tempOrderPatientUsername,
+      password: '123456'
+    }), 'self-deleted patient login should fail');
+  });
+
+  await step('busy account self delete preserves history and disables login', async () => {
+    const busyDoctor = new Client('busy-doctor-delete');
+    ok(await busyDoctor.post('/api/auth/staff/login', { username: 'dc000100', password: '123456' }), 'busy doctor login');
+    ok(await busyDoctor.delete('/api/doctor/profile', { password: '123456' }), 'busy doctor self delete');
+    expectedFail(await new Client('busy-doctor-login-after-delete').post('/api/auth/staff/login', {
+      username: 'dc000100',
+      password: '123456'
+    }), 'busy doctor login should fail after delete');
+    const dept20Doctors = await new Client('public-after-doctor-delete').get('/api/auth/doctors?departmentId=20');
+    assert(asArray(dept20Doctors).every(item => item.doctorId !== 100), 'deleted doctor still available for appointment');
+
+    const busyPatient = new Client('busy-patient-delete');
+    ok(await busyPatient.post('/api/auth/patient/login', { username: 'p001000', password: '123456' }), 'busy patient login');
+    ok(await busyPatient.delete('/api/patient/profile', { password: '123456' }), 'busy patient self delete');
+    expectedFail(await new Client('busy-patient-login-after-delete').post('/api/auth/patient/login', {
+      username: 'p001000',
+      password: '123456'
+    }), 'busy patient login should fail after delete');
+
+    const busyNurse = new Client('busy-nurse-delete');
+    ok(await busyNurse.post('/api/auth/staff/login', { username: 'nur000060', password: '123456' }), 'busy nurse login');
+    ok(await busyNurse.delete('/api/nurse/profile', { password: '123456' }), 'busy nurse self delete');
+    expectedFail(await new Client('busy-nurse-login-after-delete').post('/api/auth/staff/login', {
+      username: 'nur000060',
+      password: '123456'
+    }), 'busy nurse login should fail after delete');
   });
 
   await step('admin logout', async () => {

@@ -2,6 +2,7 @@ package com.emr.infrastructure.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.emr.domain.entity.Appointment;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -62,4 +63,10 @@ public interface AppointmentMapper extends BaseMapper<Appointment> {
 
     @Update("UPDATE appointments SET status = #{status} WHERE appointment_id = #{appointmentId}")
     void updateStatus(@Param("appointmentId") Long appointmentId, @Param("status") String status);
+
+    @Delete("DELETE FROM appointments_cancelled WHERE patient_id = #{patientId}")
+    int deleteCancelledByPatientId(@Param("patientId") Long patientId);
+
+    @Delete("DELETE FROM appointments_cancelled WHERE doctor_id = #{doctorId}")
+    int deleteCancelledByDoctorId(@Param("doctorId") Long doctorId);
 }

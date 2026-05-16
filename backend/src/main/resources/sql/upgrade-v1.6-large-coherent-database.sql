@@ -3,7 +3,7 @@ SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
 -- v1.6 builds a larger coherent teaching dataset from a clean slate.
--- Scale: 200 patients, 100 doctors, 60 nurses, 800 appointments, 500 records/orders.
+-- Scale: 1000 patients, 100 doctors, 60 nurses, 4000 appointments, 2500 records/orders.
 DELETE FROM order_detail;
 DELETE FROM nursing_records;
 DELETE FROM admission_nurse_relations;
@@ -88,7 +88,7 @@ FROM seq;
 
 INSERT INTO patients (patient_id, name, age, gender, contact, id_card)
 WITH RECURSIVE seq(n) AS (
-    SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 200
+    SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 1000
 )
 SELECT
     n,
@@ -101,7 +101,7 @@ FROM seq;
 
 INSERT INTO p_account (account_id, patient_id, username, password, login_status)
 WITH RECURSIVE seq(n) AS (
-    SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 200
+    SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 1000
 )
 SELECT n, n, CONCAT('p', LPAD(n, 6, '0')), '123456', '未登录'
 FROM seq;
@@ -160,17 +160,17 @@ FROM doctors d;
 
 INSERT INTO appointments (appointment_id, patient_id, doctor_id, department_id, appointment_date, status)
 WITH RECURSIVE patients_seq(n) AS (
-    SELECT 1 UNION ALL SELECT n + 1 FROM patients_seq WHERE n < 200
+    SELECT 1 UNION ALL SELECT n + 1 FROM patients_seq WHERE n < 1000
 ),
 rounds(round_no, base_day) AS (
-    SELECT 1, DATE('2026-04-05')
-    UNION ALL SELECT 2, DATE('2026-04-25')
+    SELECT 1, DATE('2026-05-01')
+    UNION ALL SELECT 2, DATE('2026-05-08')
     UNION ALL SELECT 3, DATE('2026-05-16')
-    UNION ALL SELECT 4, DATE('2026-06-20')
+    UNION ALL SELECT 4, DATE('2026-05-20')
 ),
 base AS (
     SELECT
-        (r.round_no - 1) * 200 + p.n AS appointment_id,
+        (r.round_no - 1) * 1000 + p.n AS appointment_id,
         p.n AS patient_id,
         MOD(p.n + ((r.round_no - 1) * 25) - 1, 100) + 1 AS doctor_id,
         r.round_no,
@@ -375,7 +375,7 @@ SET mo.order_price = detail_sum.detail_total,
 
 INSERT INTO appointments_cancelled (appointment_id, patient_id, doctor_id, department_name, doctor_name, location, appointment_date, status)
 WITH RECURSIVE seq(n) AS (
-    SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 200
+    SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 1000
 )
 SELECT
     9000 + n,
@@ -384,7 +384,7 @@ SELECT
     dept.name,
     d.name,
     dept.location,
-    DATE_ADD(DATE_ADD('2026-05-01 08:00:00', INTERVAL MOD(n - 1, 20) DAY), INTERVAL (FLOOR((n - 1) / 20) * 20) MINUTE),
+    DATE_ADD(DATE_ADD('2026-05-01 08:00:00', INTERVAL MOD(n - 1, 20) DAY), INTERVAL (FLOOR((n - 1) / 20) * 10) MINUTE),
     '已取消'
 FROM seq
 JOIN doctors d ON d.doctor_id = MOD(n - 1, 100) + 1
@@ -409,24 +409,24 @@ login_status = VALUES(login_status);
 
 ALTER TABLE department AUTO_INCREMENT = 21;
 ALTER TABLE wards AUTO_INCREMENT = 41;
-ALTER TABLE patients AUTO_INCREMENT = 201;
+ALTER TABLE patients AUTO_INCREMENT = 1001;
 ALTER TABLE medications AUTO_INCREMENT = 81;
 ALTER TABLE pharmacies AUTO_INCREMENT = 11;
 ALTER TABLE doctors AUTO_INCREMENT = 101;
 ALTER TABLE nurses AUTO_INCREMENT = 61;
 ALTER TABLE admin_account AUTO_INCREMENT = 2;
-ALTER TABLE p_account AUTO_INCREMENT = 201;
+ALTER TABLE p_account AUTO_INCREMENT = 1001;
 ALTER TABLE d_account AUTO_INCREMENT = 101;
 ALTER TABLE n_account AUTO_INCREMENT = 61;
 ALTER TABLE doctor_nurse_relations AUTO_INCREMENT = 101;
-ALTER TABLE appointments AUTO_INCREMENT = 801;
-ALTER TABLE check_in_records AUTO_INCREMENT = 801;
-ALTER TABLE admission_records AUTO_INCREMENT = 801;
-ALTER TABLE admission_nurse_relations AUTO_INCREMENT = 1000;
-ALTER TABLE nursing_records AUTO_INCREMENT = 20000;
-ALTER TABLE medical_records AUTO_INCREMENT = 801;
-ALTER TABLE medication_orders AUTO_INCREMENT = 801;
-ALTER TABLE order_detail AUTO_INCREMENT = 10000;
+ALTER TABLE appointments AUTO_INCREMENT = 4001;
+ALTER TABLE check_in_records AUTO_INCREMENT = 4001;
+ALTER TABLE admission_records AUTO_INCREMENT = 4001;
+ALTER TABLE admission_nurse_relations AUTO_INCREMENT = 3000;
+ALTER TABLE nursing_records AUTO_INCREMENT = 50000;
+ALTER TABLE medical_records AUTO_INCREMENT = 4001;
+ALTER TABLE medication_orders AUTO_INCREMENT = 4001;
+ALTER TABLE order_detail AUTO_INCREMENT = 40000;
 
 SELECT 'patients' AS check_item, COUNT(*) AS check_value FROM patients
 UNION ALL SELECT 'doctors', COUNT(*) FROM doctors
@@ -488,13 +488,14 @@ JOIN (
 ) od ON od.order_id = mo.order_id
 WHERE mo.total_price <> od.detail_total OR mo.order_price <> od.detail_total
 UNION ALL
-SELECT 'invalid_2025_dates',
-    (SELECT COUNT(*) FROM appointments WHERE YEAR(appointment_date) = 2025)
-    + (SELECT COUNT(*) FROM admission_records WHERE YEAR(admission_date) = 2025 OR (discharge_date IS NOT NULL AND YEAR(discharge_date) = 2025))
-    + (SELECT COUNT(*) FROM medical_records WHERE YEAR(record_date) = 2025 OR (end_at IS NOT NULL AND YEAR(end_at) = 2025))
-    + (SELECT COUNT(*) FROM medication_orders WHERE YEAR(order_date) = 2025 OR (pickup_time IS NOT NULL AND YEAR(pickup_time) = 2025))
-    + (SELECT COUNT(*) FROM check_in_records WHERE YEAR(check_in_date) = 2025 OR YEAR(check_in_time) = 2025)
-    + (SELECT COUNT(*) FROM nursing_records WHERE YEAR(care_time) = 2025);
+SELECT 'out_of_20260501_20260520_dates',
+    (SELECT COUNT(*) FROM appointments WHERE appointment_date NOT BETWEEN '2026-05-01 00:00:00' AND '2026-05-20 23:59:59')
+    + (SELECT COUNT(*) FROM appointments_cancelled WHERE appointment_date NOT BETWEEN '2026-05-01 00:00:00' AND '2026-05-20 23:59:59')
+    + (SELECT COUNT(*) FROM admission_records WHERE admission_date NOT BETWEEN '2026-05-01 00:00:00' AND '2026-05-20 23:59:59' OR (discharge_date IS NOT NULL AND discharge_date NOT BETWEEN '2026-05-01 00:00:00' AND '2026-05-20 23:59:59'))
+    + (SELECT COUNT(*) FROM medical_records WHERE record_date NOT BETWEEN '2026-05-01 00:00:00' AND '2026-05-20 23:59:59' OR (end_at IS NOT NULL AND end_at NOT BETWEEN '2026-05-01 00:00:00' AND '2026-05-20 23:59:59'))
+    + (SELECT COUNT(*) FROM medication_orders WHERE order_date NOT BETWEEN '2026-05-01 00:00:00' AND '2026-05-20 23:59:59' OR (pickup_time IS NOT NULL AND pickup_time NOT BETWEEN '2026-05-01 00:00:00' AND '2026-05-20 23:59:59'))
+    + (SELECT COUNT(*) FROM check_in_records WHERE check_in_date NOT BETWEEN '2026-05-01' AND '2026-05-20' OR check_in_time NOT BETWEEN '2026-05-01 00:00:00' AND '2026-05-20 23:59:59')
+    + (SELECT COUNT(*) FROM nursing_records WHERE care_time NOT BETWEEN '2026-05-01 00:00:00' AND '2026-05-20 23:59:59');
 
 SELECT 'appointments_per_patient_min' AS metric, MIN(cnt) AS min_value, MAX(cnt) AS max_value
 FROM (SELECT patient_id, COUNT(*) AS cnt FROM appointments GROUP BY patient_id) t

@@ -10,3 +10,4 @@ export const getNursingRecords = (admissionId, date) => api.get('/nurse/nursing-
 export const createNursingRecord = (data) => api.post('/nurse/nursing-records', data)
 export const getNurseProfile = () => api.get('/nurse/profile')
 export const updateNurseProfile = (data) => api.put('/nurse/profile', data)
+export const deleteNurseProfile = (data) => api.delete('/nurse/profile', { data })

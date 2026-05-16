@@ -34,7 +34,7 @@
       <div class="modal-content">
         <button type="button" class="close" @click="deleteDialogVisible = false">&times;</button>
         <h2>确认注销</h2>
-        <div class="detail-item" style="color:#c53030;">注销后所有数据将被删除，不可恢复。</div>
+        <div class="detail-item" style="color:#c53030;">注销后账号将不能再登录，历史医疗记录会保留。</div>
         <form class="profile-form" @submit.prevent="deleteAccount">
           <input v-model="deletePassword" type="password" class="frame" placeholder="请输入登录密码确认">
           <button type="submit" class="button1">确认注销</button>
