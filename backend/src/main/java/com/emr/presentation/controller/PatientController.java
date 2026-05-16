@@ -46,9 +46,9 @@ public class PatientController {
     private final WardMapper wardMapper;
 
     private Long getPatientId(HttpSession session) {
-        if (!"patient".equals(session.getAttribute("role"))) return null;
         Long patientId = (Long) session.getAttribute("patientUserId");
-        return patientId != null ? patientId : (Long) session.getAttribute("userId");
+        if (patientId != null) return patientId;
+        return "patient".equals(session.getAttribute("role")) ? (Long) session.getAttribute("userId") : null;
     }
 
     @GetMapping("/appointments")

@@ -30,7 +30,7 @@ public interface AppointmentMapper extends BaseMapper<Appointment> {
             "LEFT JOIN admission_records ar ON ar.appointment_id = a.appointment_id AND ar.discharge_date IS NULL " +
             "WHERE a.doctor_id = #{doctorId} " +
             "AND (#{date} IS NULL OR DATE(a.appointment_date) = #{date}) " +
-            "AND a.status <> '已取消' " +
+            "AND a.status NOT IN ('已取消', '已完成', '已出院') " +
             "ORDER BY a.appointment_date")
     List<Appointment> getAppointmentByDoctorIdAndDate(@Param("doctorId") Long doctorId,
                                                         @Param("date") String date);
@@ -43,7 +43,7 @@ public interface AppointmentMapper extends BaseMapper<Appointment> {
             "LEFT JOIN patients p ON a.patient_id = p.patient_id " +
             "LEFT JOIN department dept ON a.department_id = dept.department_id " +
             "LEFT JOIN admission_records ar ON ar.appointment_id = a.appointment_id AND ar.discharge_date IS NULL " +
-            "WHERE a.doctor_id = #{doctorId} AND a.status <> '已取消' " +
+            "WHERE a.doctor_id = #{doctorId} AND a.status NOT IN ('已取消', '已完成', '已出院') " +
             "ORDER BY a.appointment_date DESC")
     List<Appointment> getAppointmentByDoctorId(@Param("doctorId") Long doctorId);
 

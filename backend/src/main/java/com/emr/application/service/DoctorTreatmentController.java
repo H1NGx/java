@@ -136,18 +136,36 @@ public class DoctorTreatmentController {
         if (doctor == null) return ActionResult.fail("医生不存在");
         if (departmentId == null) departmentId = doctor.getDepartmentId();
 
+        MedicalRecord appointmentRecord = null;
         if (appointmentId != null) {
             Appointment appointment = appointmentMapper.selectById(appointmentId);
             if (appointment == null) return ActionResult.fail("预约不存在");
             if (!doctorId.equals(appointment.getDoctorId()) || !patientId.equals(appointment.getPatientId())) {
                 return ActionResult.fail("药品订单与预约信息不匹配");
             }
+            if (!"就诊中".equals(appointment.getStatus()) && !"住院中".equals(appointment.getStatus())) {
+                return ActionResult.fail("只有就诊中或住院中的患者可以创建药品订单");
+            }
+            appointmentRecord = medicalRecordMapper.getRecordByAppointmentId(appointmentId);
+            if (appointmentRecord == null) {
+                return ActionResult.fail("请先写处方或诊疗记录，再创建药品订单");
+            }
         }
 
-        if (medicalRecordId == null && appointmentId != null) {
-            MedicalRecord recordByAppointment = medicalRecordMapper.getRecordByAppointmentId(appointmentId);
-            if (recordByAppointment != null) {
-                medicalRecordId = recordByAppointment.getRecordId();
+        if (medicalRecordId == null && appointmentRecord != null) {
+            medicalRecordId = appointmentRecord.getRecordId();
+        }
+        if (medicalRecordId != null) {
+            MedicalRecord record = medicalRecordMapper.selectById(medicalRecordId);
+            if (record == null) return ActionResult.fail("诊疗记录不存在");
+            if (!doctorId.equals(record.getDoctorId()) || !patientId.equals(record.getPatientId())) {
+                return ActionResult.fail("药品订单与诊疗记录不匹配");
+            }
+            if (appointmentId != null && record.getAppointmentId() != null && !appointmentId.equals(record.getAppointmentId())) {
+                return ActionResult.fail("药品订单与预约诊疗记录不匹配");
+            }
+            if (!"就诊中".equals(record.getStatus()) && !"住院中".equals(record.getStatus())) {
+                return ActionResult.fail("已完成或已出院的诊疗记录不能再创建药品订单");
             }
         }
         if (medicalRecordId == null) {

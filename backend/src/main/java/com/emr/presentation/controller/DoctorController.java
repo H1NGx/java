@@ -35,6 +35,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -60,7 +61,9 @@ public class DoctorController {
     private final AdmissionRecordMapper admissionRecordMapper;
 
     private Long getDoctorId(HttpSession session) {
-        return (Long) session.getAttribute("userId");
+        Long doctorId = (Long) session.getAttribute("doctorUserId");
+        if (doctorId != null) return doctorId;
+        return "doctor".equals(session.getAttribute("role")) ? (Long) session.getAttribute("userId") : null;
     }
 
     @GetMapping("/inpatients")
@@ -128,9 +131,9 @@ public class DoctorController {
     public ActionResult getAppointments(@RequestParam(required = false) String date,
                                          HttpSession session) {
         Long doctorId = getDoctorId(session);
-        List<Appointment> appointments = (date != null && !date.isEmpty())
-                ? appointmentMapper.getAppointmentByDoctorIdAndDate(doctorId, date)
-                : appointmentMapper.getAppointmentByDoctorId(doctorId);
+        if (doctorId == null) return ActionResult.fail("无医生权限");
+        String queryDate = date != null && !date.isBlank() ? date : LocalDate.now().toString();
+        List<Appointment> appointments = appointmentMapper.getAppointmentByDoctorIdAndDate(doctorId, queryDate);
         return ActionResult.ok("ok", Map.of("appointments", appointments));
     }
 

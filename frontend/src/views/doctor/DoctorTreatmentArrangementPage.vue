@@ -190,7 +190,14 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import LegacyDoctorLayout from '../../components/LegacyDoctorLayout.vue'
 import * as doctorApi from '../../api/doctor'
 
-const filterDate = ref('')
+const toDateInputValue = (date) => {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+const filterDate = ref(toDateInputValue(new Date()))
 const appointments = ref([])
 const loading = ref(false)
 const pagination = reactive({
@@ -271,7 +278,7 @@ const rowBusy = (appt) => completingId.value === appt.appointmentId
 const canDischarge = (appt) => appt.status === '住院中'
 const canWritePrescription = (appt) => appt.status === '就诊中' && !appt.hasMedicalRecord
 const canComplete = (appt) => appt.status === '就诊中' && appt.hasMedicalRecord
-const canCreateDrugOrder = (appt) => ['就诊中', '已完成', '住院中'].includes(appt.status) && appt.hasMedicalRecord
+const canCreateDrugOrder = (appt) => ['就诊中', '住院中'].includes(appt.status) && appt.hasMedicalRecord
 
 const actionHint = (appt) => {
   if (appt.status === '待就诊') return '等待护士签到'

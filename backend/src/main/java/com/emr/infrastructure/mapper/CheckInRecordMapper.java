@@ -22,6 +22,10 @@ public interface CheckInRecordMapper extends BaseMapper<CheckInRecord> {
             "WHERE doctor_id = #{doctorId} AND check_in_date = #{date}")
     int getMaxSequenceNo(@Param("doctorId") Long doctorId, @Param("date") LocalDate date);
 
+    @Select("SELECT COALESCE(MAX(sequence_no), 0) FROM check_in_records " +
+            "WHERE nurse_id = #{nurseId} AND check_in_date = #{date}")
+    int getMaxSequenceNoByNurseId(@Param("nurseId") Long nurseId, @Param("date") LocalDate date);
+
     @Select("SELECT a.*, p.name AS patient_name, p.gender AS patient_gender, " +
             "p.age AS patient_age, p.contact AS patient_contact, d.name AS doctor_name, " +
             "dept.name AS department_name, dept.location AS department_location, " +
@@ -35,15 +39,8 @@ public interface CheckInRecordMapper extends BaseMapper<CheckInRecord> {
             "LEFT JOIN check_in_records c ON c.appointment_id = a.appointment_id " +
             "LEFT JOIN nurses n ON c.nurse_id = n.nurse_id " +
             "WHERE DATE(a.appointment_date) = #{date} AND a.status <> '已取消' " +
-            "ORDER BY CASE a.status " +
-            "WHEN '就诊中' THEN 1 " +
-            "WHEN '已签到' THEN 2 " +
-            "WHEN '住院中' THEN 3 " +
-            "WHEN '已完成' THEN 4 " +
-            "WHEN '已出院' THEN 4 " +
-            "WHEN '待就诊' THEN 5 " +
-            "ELSE 6 END, " +
-            "CASE WHEN c.sequence_no IS NULL THEN 1 ELSE 0 END, c.sequence_no, a.appointment_date")
+            "ORDER BY CASE WHEN c.check_in_time IS NULL THEN 1 ELSE 0 END, " +
+            "c.check_in_time, c.sequence_no, a.appointment_date")
     List<Appointment> getTodayQueueByNurseId(@Param("nurseId") Long nurseId, @Param("date") LocalDate date);
 
     @Update("UPDATE check_in_records SET status = #{status} WHERE appointment_id = #{appointmentId}")

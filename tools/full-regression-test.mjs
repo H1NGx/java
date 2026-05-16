@@ -7,6 +7,7 @@ const PENDING_VISIT = '\u5f85\u5c31\u8bca';
 const IN_CONSULTATION = '\u5c31\u8bca\u4e2d';
 const PENDING_PICKUP = '\u5f85\u53d6\u836f';
 const PICKED_UP = '\u5df2\u53d6\u836f';
+const CLOSED_APPOINTMENT_STATUSES = new Set(['\u5df2\u5b8c\u6210', '\u5df2\u51fa\u9662', '\u5df2\u53d6\u6d88']);
 
 let pass = 0;
 let fail = 0;
@@ -186,6 +187,18 @@ try {
     const summary = result.payload.summary;
     assert(summary.patientCount >= 100, 'patient count did not include rich seed');
     assert(summary.appointmentCount >= 80, 'appointment count did not include rich seed');
+  });
+
+  await step('same browser multi-role permissions retained', async () => {
+    const shared = new Client('shared-browser');
+    ok(await shared.post('/api/auth/staff/login', { username: 'admin', password: '123456' }), 'shared admin login');
+    ok(await shared.post('/api/auth/patient/login', { username: 'p000001', password: '123456' }), 'shared patient login');
+    ok(await shared.get('/api/admin/summary'), 'shared admin summary after patient login');
+    ok(await shared.post('/api/auth/staff/login', { username: 'dc000001', password: '123456' }), 'shared doctor login');
+    ok(await shared.get('/api/admin/summary'), 'shared admin summary after doctor login');
+    const patientAppointments = ok(await shared.get('/api/patient/appointments'), 'shared patient appointments after doctor login');
+    assert(asArray(patientAppointments.payload.appointments).some(item => item.patientId === 1),
+      'shared retained patient session cannot read patient appointments');
   });
 
   await step('admin department CRUD', async () => {
@@ -430,6 +443,11 @@ try {
     const nurse = new Client('rich-nurse');
     ok(await nurse.post('/api/auth/staff/login', { username: 'nur000001', password: '123456' }), 'nurse login');
     let result = ok(await nurse.get('/api/nurse/check-ins/today'), 'nurse today queue');
+    const signedBefore = asArray(result.payload.appointments).filter(item => item.checkInTime);
+    for (let i = 1; i < signedBefore.length; i += 1) {
+      assert(String(signedBefore[i - 1].checkInTime) <= String(signedBefore[i].checkInTime),
+        'nurse queue is not sorted by check-in time');
+    }
     const pendingAppointment = asArray(result.payload.appointments).find(item => item.status === PENDING_VISIT);
     assert(pendingAppointment, 'no pending appointment for patient check-in');
     expectedFail(await nurse.post(`/api/nurse/check-ins/${pendingAppointment.appointmentId}`, {}), 'nurse cannot check in for patient');
@@ -458,9 +476,30 @@ try {
   });
 
   await step('doctor appointments/prescription/complete/discharge/profile', async () => {
+    const doctorOne = new Client('doctor-one');
+    ok(await doctorOne.post('/api/auth/staff/login', { username: 'dc000001', password: '123456' }), 'doctor one login');
+    let result = ok(await doctorOne.get('/api/doctor/appointments'), 'doctor default appointments');
+    const defaultAppointments = asArray(result.payload.appointments);
+    assert(defaultAppointments.length >= 1, 'doctor default appointment list empty');
+    assert(defaultAppointments.every(item => String(item.appointmentDate).startsWith('2026-05-16')),
+      'doctor default appointment list contains non-today appointments');
+    assert(defaultAppointments.every(item => !CLOSED_APPOINTMENT_STATUSES.has(item.status)),
+      'doctor default appointment list contains closed appointments');
+    result = ok(await doctorOne.get('/api/doctor/appointments?date=2026-04-05'), 'doctor past appointments filtered');
+    assert(asArray(result.payload.appointments).every(item => !CLOSED_APPOINTMENT_STATUSES.has(item.status)),
+      'doctor appointment list contains completed or discharged appointments');
+    expectedFail(await doctorOne.post('/api/doctor/drug-orders', {
+      patientId: 1,
+      appointmentId: 1,
+      pharmacyId: 1,
+      departmentId: 1,
+      drugItems: [{ drugId: 1, quantity: 1 }]
+    }), 'completed appointment drug order rejected');
+    await doctorOne.post('/api/auth/logout', {});
+
     const doctor = new Client('rich-doctor');
     ok(await doctor.post('/api/auth/staff/login', { username: 'dc000003', password: '123456' }), 'doctor login');
-    let result = ok(await doctor.get('/api/doctor/appointments?date=2026-05-16'), 'doctor appointments by date');
+    result = ok(await doctor.get('/api/doctor/appointments?date=2026-05-16'), 'doctor appointments by date');
     const started = asArray(result.payload.appointments)
       .find(item => item.appointmentId === 453 && item.status === IN_CONSULTATION);
     assert(started, 'started appointment 453 not found for doctor');

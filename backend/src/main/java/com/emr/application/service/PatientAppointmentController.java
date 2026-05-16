@@ -91,13 +91,12 @@ public class PatientAppointmentController {
                 || !LocalDate.now().equals(appointment.getAppointmentDate().toLocalDate())) {
             return ActionResult.fail("只能为当天预约签到");
         }
-        if (!"待就诊".equals(appointment.getStatus())) {
-            return ActionResult.fail("只有待就诊预约可以签到");
-        }
-
         CheckInRecord existing = checkInRecordMapper.getByAppointmentId(appointmentId);
         if (existing != null) {
             return ActionResult.ok("该预约已签到", Map.of("checkIn", existing));
+        }
+        if (!"待就诊".equals(appointment.getStatus())) {
+            return ActionResult.fail("只有待就诊预约可以签到");
         }
 
         List<Long> nurseIds = doctorNurseRelationMapper.getNurseIdsByDoctorId(appointment.getDoctorId());
@@ -106,12 +105,13 @@ public class PatientAppointmentController {
         }
 
         LocalDate today = LocalDate.now();
-        int sequenceNo = checkInRecordMapper.getMaxSequenceNo(appointment.getDoctorId(), today) + 1;
+        Long nurseId = nurseIds.get(0);
+        int sequenceNo = checkInRecordMapper.getMaxSequenceNoByNurseId(nurseId, today) + 1;
         CheckInRecord record = new CheckInRecord();
         record.setAppointmentId(appointmentId);
         record.setPatientId(appointment.getPatientId());
         record.setDoctorId(appointment.getDoctorId());
-        record.setNurseId(nurseIds.get(0));
+        record.setNurseId(nurseId);
         record.setCheckInDate(today);
         record.setSequenceNo(sequenceNo);
         record.setCheckInTime(LocalDateTime.now());
