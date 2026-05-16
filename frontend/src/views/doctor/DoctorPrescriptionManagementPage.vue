@@ -22,7 +22,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="pre in prescriptions" :key="pre.recordId">
+              <tr v-for="pre in pagedPrescriptions" :key="pre.recordId">
                 <th class="t1">{{ pre.recordId }}</th>
                 <th class="t2">{{ pre.patientName || pre.patientId }}</th>
                 <th class="t2">{{ pre.doctorName || pre.doctorId }}</th>
@@ -39,6 +39,17 @@
               </tr>
             </tbody>
           </table>
+        </div>
+        <div class="legacy-pagination">
+          <el-pagination
+            v-model:current-page="pagination.currentPage"
+            v-model:page-size="pagination.pageSize"
+            :page-sizes="[10, 15, 20]"
+            :total="prescriptions.length"
+            layout="total, sizes, prev, pager, next"
+            background
+            @size-change="pagination.currentPage = 1"
+          />
         </div>
       </div>
     </div>
@@ -89,13 +100,17 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import LegacyDoctorLayout from '../../components/LegacyDoctorLayout.vue'
 import * as doctorApi from '../../api/doctor'
 
 const patientName = ref('')
 const prescriptions = ref([])
 const loading = ref(false)
+const pagination = reactive({
+  currentPage: 1,
+  pageSize: 10
+})
 const detailLoading = ref(false)
 const detailVisible = ref(false)
 const currentRecord = ref(null)
@@ -111,11 +126,17 @@ const medicationNames = computed(() => {
   return medications.value.join(', ')
 })
 
+const pagedPrescriptions = computed(() => {
+  const start = (pagination.currentPage - 1) * pagination.pageSize
+  return prescriptions.value.slice(start, start + pagination.pageSize)
+})
+
 const loadPrescriptions = async () => {
   loading.value = true
   try {
     const res = await doctorApi.getDoctorPrescriptions(patientName.value || undefined)
     prescriptions.value = res?.success ? (res.payload?.prescriptions || []) : []
+    pagination.currentPage = 1
   } finally {
     loading.value = false
   }

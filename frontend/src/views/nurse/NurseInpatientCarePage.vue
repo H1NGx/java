@@ -9,7 +9,7 @@
         <el-button :loading="loading" type="primary" @click="loadInpatients">刷新</el-button>
       </div>
 
-      <el-table v-loading="loading" :data="inpatients" border stripe empty-text="暂无住院患者" class="nurse-table">
+      <el-table v-loading="loading" :data="pagedInpatients" border stripe empty-text="暂无住院患者" class="nurse-table">
         <el-table-column prop="admissionId" label="住院号" width="100" />
         <el-table-column prop="patientName" label="患者" min-width="120" />
         <el-table-column prop="doctorName" label="主治医生" min-width="120" />
@@ -24,6 +24,17 @@
           </template>
         </el-table-column>
       </el-table>
+      <div class="legacy-pagination">
+        <el-pagination
+          v-model:current-page="pagination.currentPage"
+          v-model:page-size="pagination.pageSize"
+          :page-sizes="[10, 15, 20]"
+          :total="inpatients.length"
+          layout="total, sizes, prev, pager, next"
+          background
+          @size-change="pagination.currentPage = 1"
+        />
+      </div>
     </section>
 
     <el-dialog v-model="careVisible" :title="careTitle" width="780px">
@@ -39,7 +50,7 @@
         </el-form-item>
       </el-form>
 
-      <el-table :data="records" border class="nurse-detail-table" empty-text="暂无护理记录">
+      <el-table :data="pagedRecords" border class="nurse-detail-table" empty-text="暂无护理记录">
         <el-table-column prop="careTime" label="记录时间" min-width="160">
           <template #default="{ row }">{{ formatDate(row.careTime) }}</template>
         </el-table-column>
@@ -47,21 +58,40 @@
         <el-table-column prop="vitalSigns" label="生命体征" min-width="160" />
         <el-table-column prop="content" label="护理内容" min-width="220" show-overflow-tooltip />
       </el-table>
+      <div class="legacy-pagination">
+        <el-pagination
+          v-model:current-page="recordPagination.currentPage"
+          v-model:page-size="recordPagination.pageSize"
+          :page-sizes="[10, 15, 20]"
+          :total="records.length"
+          layout="total, sizes, prev, pager, next"
+          background
+          @size-change="recordPagination.currentPage = 1"
+        />
+      </div>
     </el-dialog>
   </LegacyNurseLayout>
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import LegacyNurseLayout from '../../components/LegacyNurseLayout.vue'
 import * as nurseApi from '../../api/nurse'
 
 const inpatients = ref([])
 const loading = ref(false)
+const pagination = reactive({
+  currentPage: 1,
+  pageSize: 10
+})
 const careVisible = ref(false)
 const currentAdmission = ref(null)
 const records = ref([])
+const recordPagination = reactive({
+  currentPage: 1,
+  pageSize: 10
+})
 const saving = ref(false)
 const careForm = ref({
   vitalSigns: '',
@@ -72,6 +102,16 @@ const careTitle = computed(() => currentAdmission.value
   ? `护理记录 - ${currentAdmission.value.patientName || currentAdmission.value.patientId}`
   : '护理记录'
 )
+
+const pagedInpatients = computed(() => {
+  const start = (pagination.currentPage - 1) * pagination.pageSize
+  return inpatients.value.slice(start, start + pagination.pageSize)
+})
+
+const pagedRecords = computed(() => {
+  const start = (recordPagination.currentPage - 1) * recordPagination.pageSize
+  return records.value.slice(start, start + recordPagination.pageSize)
+})
 
 const formatDate = (value) => {
   if (!value) return '-'
@@ -84,6 +124,7 @@ const loadInpatients = async () => {
     const res = await nurseApi.getNurseInpatients()
     if (res?.success) {
       inpatients.value = res.payload?.inpatients || []
+      pagination.currentPage = 1
     } else {
       ElMessage.error(res?.message || '加载住院患者失败')
     }
@@ -96,6 +137,7 @@ const loadRecords = async (admissionId) => {
   const res = await nurseApi.getNursingRecords(admissionId)
   if (res?.success) {
     records.value = res.payload?.records || []
+    recordPagination.currentPage = 1
   } else {
     ElMessage.error(res?.message || '加载护理记录失败')
   }

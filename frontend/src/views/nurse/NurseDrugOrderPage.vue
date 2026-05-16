@@ -18,7 +18,7 @@
         </div>
       </div>
 
-      <el-table v-loading="loading" :data="orders" border stripe empty-text="暂无药品订单" class="nurse-table">
+      <el-table v-loading="loading" :data="pagedOrders" border stripe empty-text="暂无药品订单" class="nurse-table">
         <el-table-column prop="orderId" label="订单号" width="90" />
         <el-table-column prop="patientName" label="患者" min-width="120" />
         <el-table-column prop="doctorName" label="医生" min-width="120" />
@@ -52,6 +52,17 @@
           </template>
         </el-table-column>
       </el-table>
+      <div class="legacy-pagination">
+        <el-pagination
+          v-model:current-page="pagination.currentPage"
+          v-model:page-size="pagination.pageSize"
+          :page-sizes="[10, 15, 20]"
+          :total="orders.length"
+          layout="total, sizes, prev, pager, next"
+          background
+          @size-change="pagination.currentPage = 1"
+        />
+      </div>
     </section>
 
     <el-dialog v-model="detailVisible" title="药品订单详情" width="720px">
@@ -75,13 +86,17 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import LegacyNurseLayout from '../../components/LegacyNurseLayout.vue'
 import * as nurseApi from '../../api/nurse'
 
 const orders = ref([])
 const loading = ref(false)
+const pagination = reactive({
+  currentPage: 1,
+  pageSize: 10
+})
 const patientName = ref('')
 const detailVisible = ref(false)
 const currentOrder = ref(null)
@@ -97,6 +112,11 @@ const formatCurrency = (value) => {
   return Number(value).toFixed(2)
 }
 
+const pagedOrders = computed(() => {
+  const start = (pagination.currentPage - 1) * pagination.pageSize
+  return orders.value.slice(start, start + pagination.pageSize)
+})
+
 const loadOrders = async () => {
   loading.value = true
   try {
@@ -104,6 +124,7 @@ const loadOrders = async () => {
     const res = await nurseApi.getNurseDrugOrders(params)
     if (res?.success) {
       orders.value = res.payload?.orders || []
+      pagination.currentPage = 1
     } else {
       ElMessage.error(res?.message || '加载药品订单失败')
     }

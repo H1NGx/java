@@ -153,11 +153,10 @@ FROM seq;
 
 INSERT INTO doctor_nurse_relations (relation_id, doctor_id, nurse_id)
 SELECT
-    ROW_NUMBER() OVER (ORDER BY d.doctor_id, n.nurse_id),
     d.doctor_id,
-    n.nurse_id
-FROM doctors d
-JOIN nurses n ON n.department_id = d.department_id;
+    d.doctor_id,
+    (d.department_id - 1) * 3 + MOD(d.doctor_id - 1, 3) + 1
+FROM doctors d;
 
 INSERT INTO appointments (appointment_id, patient_id, doctor_id, department_id, appointment_date, status)
 WITH RECURSIVE patients_seq(n) AS (
@@ -221,7 +220,7 @@ SELECT
     b.appointment_id,
     b.patient_id,
     b.doctor_id,
-    (b.department_id - 1) * 3 + MOD(b.patient_id - 1, 3) + 1,
+    r.nurse_id,
     DATE(b.appointment_date),
     b.sequence_no,
     DATE_SUB(b.appointment_date, INTERVAL 10 MINUTE),
@@ -230,7 +229,8 @@ SELECT
         WHEN b.status IN ('就诊中', '住院中') THEN '就诊中'
         ELSE '已完成'
     END
-FROM base b;
+FROM base b
+JOIN doctor_nurse_relations r ON r.doctor_id = b.doctor_id;
 
 INSERT INTO admission_records (admission_id, patient_id, ward_id, appointment_id, admission_date, discharge_date, admission_reason, status)
 SELECT
@@ -341,7 +341,7 @@ SELECT
     END,
     CASE
         WHEN mr.status IN ('已完成', '已出院') AND MOD(mr.record_id, 3) <> 0
-            THEN (d.department_id - 1) * 3 + MOD(mr.patient_id - 1, 3) + 1
+            THEN r.nurse_id
         ELSE NULL
     END,
     CASE
@@ -350,7 +350,8 @@ SELECT
         ELSE NULL
     END
 FROM medical_records mr
-JOIN doctors d ON d.doctor_id = mr.doctor_id;
+JOIN doctors d ON d.doctor_id = mr.doctor_id
+JOIN doctor_nurse_relations r ON r.doctor_id = mr.doctor_id;
 
 INSERT INTO order_detail (detail_id, order_id, medication_id, quantity, subtotal)
 SELECT
@@ -417,7 +418,7 @@ ALTER TABLE admin_account AUTO_INCREMENT = 2;
 ALTER TABLE p_account AUTO_INCREMENT = 201;
 ALTER TABLE d_account AUTO_INCREMENT = 101;
 ALTER TABLE n_account AUTO_INCREMENT = 61;
-ALTER TABLE doctor_nurse_relations AUTO_INCREMENT = 301;
+ALTER TABLE doctor_nurse_relations AUTO_INCREMENT = 101;
 ALTER TABLE appointments AUTO_INCREMENT = 801;
 ALTER TABLE check_in_records AUTO_INCREMENT = 801;
 ALTER TABLE admission_records AUTO_INCREMENT = 801;

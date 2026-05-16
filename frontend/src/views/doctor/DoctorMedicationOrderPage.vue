@@ -29,7 +29,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="order in orders" :key="order.orderId">
+              <tr v-for="order in pagedOrders" :key="order.orderId">
                 <td class="t1">{{ order.orderId }}</td>
                 <td class="t2">{{ order.patientName || order.patientId }}</td>
                 <td class="t2">{{ order.doctorName || order.doctorId }}</td>
@@ -57,6 +57,17 @@
               </tr>
             </tbody>
           </table>
+        </div>
+        <div class="legacy-pagination">
+          <el-pagination
+            v-model:current-page="pagination.currentPage"
+            v-model:page-size="pagination.pageSize"
+            :page-sizes="[10, 15, 20]"
+            :total="orders.length"
+            layout="total, sizes, prev, pager, next"
+            background
+            @size-change="pagination.currentPage = 1"
+          />
         </div>
       </div>
     </div>
@@ -127,7 +138,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import LegacyDoctorLayout from '../../components/LegacyDoctorLayout.vue'
 import * as doctorApi from '../../api/doctor'
 
@@ -135,6 +146,10 @@ const filterPatientName = ref('')
 const filterOrderId = ref('')
 const orders = ref([])
 const loading = ref(false)
+const pagination = reactive({
+  currentPage: 1,
+  pageSize: 10
+})
 const notice = ref({ type: '', text: '' })
 
 const detailVisible = ref(false)
@@ -162,6 +177,11 @@ const canCancel = (order) => {
   return status === '待取药' && (pickup === '未取药' || pickup === '待取药')
 }
 
+const pagedOrders = computed(() => {
+  const start = (pagination.currentPage - 1) * pagination.pageSize
+  return orders.value.slice(start, start + pagination.pageSize)
+})
+
 const loadOrders = async () => {
   loading.value = true
   try {
@@ -171,8 +191,10 @@ const loadOrders = async () => {
     const res = await doctorApi.getDoctorDrugOrders(params)
     if (res?.success) {
       orders.value = res.payload?.orders || []
+      pagination.currentPage = 1
     } else {
       orders.value = []
+      pagination.currentPage = 1
       showNotice('error', res?.message || '加载订单列表失败')
     }
   } finally {

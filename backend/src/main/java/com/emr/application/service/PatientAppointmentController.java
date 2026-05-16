@@ -2,18 +2,22 @@ package com.emr.application.service;
 
 import com.emr.application.dto.ActionResult;
 import com.emr.domain.entity.Appointment;
+import com.emr.domain.entity.CheckInRecord;
 import com.emr.domain.entity.Department;
 import com.emr.domain.entity.Doctor;
 import com.emr.infrastructure.mapper.AppointmentMapper;
 import com.emr.infrastructure.mapper.AdmissionRecordMapper;
+import com.emr.infrastructure.mapper.CheckInRecordMapper;
 import com.emr.infrastructure.mapper.DepartmentMapper;
 import com.emr.infrastructure.mapper.DoctorMapper;
+import com.emr.infrastructure.mapper.DoctorNurseRelationMapper;
 import com.emr.infrastructure.mapper.MedicalRecordMapper;
 import com.emr.infrastructure.mapper.MedicationOrderMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +36,8 @@ public class PatientAppointmentController {
     private final DepartmentMapper departmentMapper;
     private final DoctorMapper doctorMapper;
     private final AppointmentMapper appointmentMapper;
+    private final DoctorNurseRelationMapper doctorNurseRelationMapper;
+    private final CheckInRecordMapper checkInRecordMapper;
     private final MedicalRecordMapper medicalRecordMapper;
     private final MedicationOrderMapper medicationOrderMapper;
     private final AdmissionRecordMapper admissionRecordMapper;
@@ -71,6 +77,48 @@ public class PatientAppointmentController {
         appointmentMapper.insert(appointment);
 
         return ActionResult.ok("预约成功", Map.of("appointmentId", appointment.getAppointmentId()));
+    }
+
+    @Transactional
+    public ActionResult selfCheckIn(Long patientId, Long appointmentId) {
+        if (patientId == null || appointmentId == null) {
+            return ActionResult.fail("签到信息不完整");
+        }
+        Appointment appointment = appointmentMapper.selectById(appointmentId);
+        if (appointment == null) return ActionResult.fail("预约不存在");
+        if (!appointment.getPatientId().equals(patientId)) return ActionResult.fail("无权签到此预约");
+        if (appointment.getAppointmentDate() == null
+                || !LocalDate.now().equals(appointment.getAppointmentDate().toLocalDate())) {
+            return ActionResult.fail("只能为当天预约签到");
+        }
+        if (!"待就诊".equals(appointment.getStatus())) {
+            return ActionResult.fail("只有待就诊预约可以签到");
+        }
+
+        CheckInRecord existing = checkInRecordMapper.getByAppointmentId(appointmentId);
+        if (existing != null) {
+            return ActionResult.ok("该预约已签到", Map.of("checkIn", existing));
+        }
+
+        List<Long> nurseIds = doctorNurseRelationMapper.getNurseIdsByDoctorId(appointment.getDoctorId());
+        if (nurseIds.size() != 1) {
+            return ActionResult.fail("医生负责护士配置异常，请联系管理员");
+        }
+
+        LocalDate today = LocalDate.now();
+        int sequenceNo = checkInRecordMapper.getMaxSequenceNo(appointment.getDoctorId(), today) + 1;
+        CheckInRecord record = new CheckInRecord();
+        record.setAppointmentId(appointmentId);
+        record.setPatientId(appointment.getPatientId());
+        record.setDoctorId(appointment.getDoctorId());
+        record.setNurseId(nurseIds.get(0));
+        record.setCheckInDate(today);
+        record.setSequenceNo(sequenceNo);
+        record.setCheckInTime(LocalDateTime.now());
+        record.setStatus("已签到");
+        checkInRecordMapper.insert(record);
+        appointmentMapper.updateStatus(appointmentId, "已签到");
+        return ActionResult.ok("签到成功", Map.of("checkIn", record));
     }
 
     @Transactional

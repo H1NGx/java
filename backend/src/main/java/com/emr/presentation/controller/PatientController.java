@@ -71,6 +71,12 @@ public class PatientController {
         return appointmentController.cancelAppointmentById(id, patientId);
     }
 
+    @PostMapping("/appointments/{id}/check-in")
+    public ActionResult selfCheckIn(@PathVariable Long id, HttpSession session) {
+        Long patientId = getPatientId(session);
+        return appointmentController.selfCheckIn(patientId, id);
+    }
+
     @DeleteMapping("/appointments/{id}")
     public ActionResult deleteAppointment(@PathVariable Long id, HttpSession session) {
         Long patientId = getPatientId(session);

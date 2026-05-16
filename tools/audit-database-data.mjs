@@ -76,7 +76,7 @@ UNION ALL SELECT 'scale_medical_record_mismatch', IF(COUNT(*) = 500, 0, 1) FROM 
 UNION ALL SELECT 'scale_medication_order_mismatch', IF(COUNT(*) = 500, 0, 1) FROM medication_orders
 UNION ALL SELECT 'scale_order_detail_mismatch', IF(COUNT(*) = 1500, 0, 1) FROM order_detail
 UNION ALL SELECT 'scale_nursing_record_mismatch', IF(COUNT(*) = 390, 0, 1) FROM nursing_records
-UNION ALL SELECT 'scale_doctor_nurse_relation_mismatch', IF(COUNT(*) = 300, 0, 1) FROM doctor_nurse_relations
+UNION ALL SELECT 'scale_doctor_nurse_relation_mismatch', IF(COUNT(*) = 100, 0, 1) FROM doctor_nurse_relations
 UNION ALL SELECT 'scale_admission_nurse_relation_mismatch', IF(COUNT(*) = 390, 0, 1) FROM admission_nurse_relations
 UNION ALL SELECT 'bad_department_required_fields', COUNT(*) FROM department WHERE name IS NULL OR TRIM(name) = '' OR location IS NULL OR TRIM(location) = '' OR contact IS NULL OR TRIM(contact) = ''
 UNION ALL SELECT 'bad_ward_required_fields', COUNT(*) FROM wards WHERE type IS NULL OR TRIM(type) = '' OR location IS NULL OR TRIM(location) = '' OR total_capacity IS NULL OR available_beds IS NULL OR cost IS NULL
@@ -151,6 +151,7 @@ UNION ALL SELECT 'orphan_order_detail_fk', COUNT(*) FROM order_detail od LEFT JO
 UNION ALL SELECT 'orphan_nursing_record_fk', COUNT(*) FROM nursing_records nr LEFT JOIN admission_records ar ON ar.admission_id = nr.admission_id LEFT JOIN nurses n ON n.nurse_id = nr.nurse_id LEFT JOIN patients p ON p.patient_id = nr.patient_id WHERE ar.admission_id IS NULL OR n.nurse_id IS NULL OR p.patient_id IS NULL
 UNION ALL SELECT 'orphan_doctor_nurse_relation_fk', COUNT(*) FROM doctor_nurse_relations r LEFT JOIN doctors d ON d.doctor_id = r.doctor_id LEFT JOIN nurses n ON n.nurse_id = r.nurse_id WHERE d.doctor_id IS NULL OR n.nurse_id IS NULL
 UNION ALL SELECT 'orphan_admission_nurse_relation_fk', COUNT(*) FROM admission_nurse_relations r LEFT JOIN admission_records ar ON ar.admission_id = r.admission_id LEFT JOIN nurses n ON n.nurse_id = r.nurse_id WHERE ar.admission_id IS NULL OR n.nurse_id IS NULL
+UNION ALL SELECT 'bad_doctor_nurse_cardinality', COUNT(*) FROM (SELECT d.doctor_id, COUNT(r.relation_id) c FROM doctors d LEFT JOIN doctor_nurse_relations r ON r.doctor_id = d.doctor_id GROUP BY d.doctor_id HAVING COUNT(r.relation_id) <> 1) x
 UNION ALL SELECT 'duplicate_patient_doctor_day', COUNT(*) FROM (SELECT patient_id, doctor_id, DATE(appointment_date) d, COUNT(*) c FROM appointments WHERE status <> '已取消' GROUP BY patient_id, doctor_id, DATE(appointment_date) HAVING COUNT(*) > 1) x
 UNION ALL SELECT 'duplicate_patient_day', COUNT(*) FROM (SELECT patient_id, DATE(appointment_date) d, COUNT(*) c FROM appointments WHERE status <> '已取消' GROUP BY patient_id, DATE(appointment_date) HAVING COUNT(*) > 1) x
 UNION ALL SELECT 'duplicate_checkin_appointment', COUNT(*) FROM (SELECT appointment_id, COUNT(*) c FROM check_in_records GROUP BY appointment_id HAVING COUNT(*) > 1) x

@@ -193,7 +193,7 @@
         <el-pagination
           v-model:current-page="pagination.currentPage"
           v-model:page-size="pagination.pageSize"
-          :page-sizes="[8, 10, 15, 20]"
+          :page-sizes="[10, 15, 20]"
           :total="activeRows.length"
           layout="total, sizes, prev, pager, next, jumper"
           background
@@ -331,7 +331,7 @@ const resourceConfigs = [
       { prop: 'gender', label: '性别', width: 90 },
       { prop: 'contact', label: '联系方式' },
       { prop: 'idCard', label: '身份证号', width: 180 },
-      { prop: 'nurseNames', label: '关联护士', width: 180 },
+      { prop: 'nurseNames', label: '负责护士', width: 180 },
       { prop: 'username', label: '登录账号', width: 120 }
     ],
     fields: [
@@ -341,7 +341,7 @@ const resourceConfigs = [
       { prop: 'gender', label: '性别', type: 'select', options: ['男', '女'] },
       { prop: 'contact', label: '联系方式' },
       { prop: 'idCard', label: '身份证号', required: true },
-      { prop: 'nurseIds', label: '关联护士', type: 'multiselect', optionsSource: 'nurses' },
+      { prop: 'nurseId', label: '负责护士', type: 'select', optionsSource: 'nurses', required: true },
       { prop: 'username', label: '登录账号（留空自动生成）', createOnly: true },
       { prop: 'password', label: '初始密码', createOnly: true }
     ]
@@ -666,7 +666,11 @@ const openEdit = (row) => {
   editingId.value = row[activeConfig.value.idKey]
   resetForm()
   activeConfig.value.fields.forEach(field => {
-    if (!field.createOnly) form[field.prop] = field.type === 'multiselect' ? (row[field.prop] || []) : row[field.prop]
+    if (!field.createOnly) {
+      form[field.prop] = field.prop === 'nurseId'
+        ? (row.nurseIds?.[0] || null)
+        : (field.type === 'multiselect' ? (row[field.prop] || []) : row[field.prop])
+    }
   })
   dialogVisible.value = true
 }
@@ -698,6 +702,10 @@ const submitForm = async () => {
   saving.value = true
   try {
     const payload = { ...form }
+    if (activeResource.value === 'doctors') {
+      payload.nurseIds = form.nurseId ? [form.nurseId] : []
+      delete payload.nurseId
+    }
     const config = activeConfig.value
     const res = dialogMode.value === 'create'
       ? await createAdminResource(config.resource, payload)

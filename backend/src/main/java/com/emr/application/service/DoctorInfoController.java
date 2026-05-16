@@ -9,6 +9,7 @@ import com.emr.domain.entity.MedicalRecord;
 import com.emr.infrastructure.mapper.AppointmentMapper;
 import com.emr.infrastructure.mapper.DoctorAccountMapper;
 import com.emr.infrastructure.mapper.DoctorMapper;
+import com.emr.infrastructure.mapper.DoctorNurseRelationMapper;
 import com.emr.infrastructure.mapper.MedicalRecordMapper;
 import com.emr.infrastructure.mapper.MedicationOrderMapper;
 import com.emr.infrastructure.mapper.OrderDetailMapper;
@@ -26,6 +27,7 @@ public class DoctorInfoController {
 
     private final DoctorMapper doctorMapper;
     private final DoctorAccountMapper doctorAccountMapper;
+    private final DoctorNurseRelationMapper doctorNurseRelationMapper;
     private final AppointmentMapper appointmentMapper;
     private final MedicalRecordMapper medicalRecordMapper;
     private final MedicationOrderMapper medicationOrderMapper;
@@ -64,6 +66,7 @@ public class DoctorInfoController {
         medicationOrderMapper.deleteByDoctorId(doctorId);
         medicalRecordMapper.delete(new QueryWrapper<MedicalRecord>().eq("doctor_id", doctorId));
         appointmentMapper.delete(new QueryWrapper<Appointment>().eq("doctor_id", doctorId));
+        doctorNurseRelationMapper.deleteByDoctorId(doctorId);
         doctorAccountMapper.deleteById(account.getAccountId());
         doctorMapper.deleteById(doctorId);
         return ActionResult.ok("账号注销成功");

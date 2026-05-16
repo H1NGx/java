@@ -611,8 +611,8 @@ a {
 }
 
 .legacy-workspace .appointment-action-col {
-  width: 460px;
-  min-width: 460px;
+  width: 320px;
+  min-width: 320px;
 }
 
 .legacy-workspace .order-action-col {
@@ -631,9 +631,9 @@ a {
 
 .legacy-workspace .appointment-actions {
   display: grid;
-  grid-template-columns: repeat(3, minmax(92px, 1fr));
+  grid-template-columns: repeat(2, minmax(120px, 1fr));
   align-items: center;
-  gap: 8px;
+  gap: 8px 10px;
   width: 100%;
   margin: 0 auto;
 }
@@ -649,11 +649,30 @@ a {
 }
 
 .legacy-workspace .appointment-actions .action-hint {
-  flex: 1 0 100%;
+  grid-column: 1 / -1;
   color: #64748b;
   font-size: 12px;
   line-height: 1.2;
   text-align: center;
+}
+
+.legacy-workspace .inline-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.legacy-workspace .inline-row-actions #del,
+.legacy-workspace .inline-row-actions .button {
+  min-width: 82px;
+  padding: 0 12px;
+}
+
+.legacy-workspace .legacy-pagination {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 14px;
 }
 
 .legacy-workspace .status-badge {

@@ -27,7 +27,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="appt in appointments" :key="appt.appointmentId">
+              <tr v-for="appt in pagedAppointments" :key="appt.appointmentId">
                 <th class="t1">{{ appt.appointmentId }}</th>
                 <th class="t1">{{ appt.patientId }}</th>
                 <th class="t2">{{ appt.patientName || appt.patientId }}</th>
@@ -82,6 +82,17 @@
               </tr>
             </tbody>
           </table>
+        </div>
+        <div class="legacy-pagination">
+          <el-pagination
+            v-model:current-page="pagination.currentPage"
+            v-model:page-size="pagination.pageSize"
+            :page-sizes="[10, 15, 20]"
+            :total="appointments.length"
+            layout="total, sizes, prev, pager, next"
+            background
+            @size-change="pagination.currentPage = 1"
+          />
         </div>
       </div>
     </div>
@@ -175,13 +186,17 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import LegacyDoctorLayout from '../../components/LegacyDoctorLayout.vue'
 import * as doctorApi from '../../api/doctor'
 
 const filterDate = ref('')
 const appointments = ref([])
 const loading = ref(false)
+const pagination = reactive({
+  currentPage: 1,
+  pageSize: 10
+})
 const wards = ref([])
 const drugs = ref([])
 const pharmacies = ref([])
@@ -210,6 +225,11 @@ const showNotice = (type, text) => {
   notice.value = { type, text }
 }
 
+const pagedAppointments = computed(() => {
+  const start = (pagination.currentPage - 1) * pagination.pageSize
+  return appointments.value.slice(start, start + pagination.pageSize)
+})
+
 const formatDate = (value) => {
   if (!value) return ''
   return String(value).replace('T', ' ').slice(0, 19)
@@ -218,6 +238,12 @@ const formatDate = (value) => {
 const formatCurrency = (value) => {
   if (value === null || value === undefined || value === '') return '0'
   return Number(value).toFixed(2)
+}
+
+const formatDischargeMessage = (res) => {
+  const payload = res.payload || {}
+  if (payload.totalFee === undefined) return res.message || '出院办理成功'
+  return `出院办理成功：总费用 ¥${formatCurrency(payload.totalFee)}，住院 ${payload.stayDays || 1} 天，住院费 ¥${formatCurrency(payload.stayTotal)}，药品费 ¥${formatCurrency(payload.drugTotal)}`
 }
 
 const statusLabel = (appt) => {
@@ -264,6 +290,7 @@ const loadAppointments = async () => {
     const res = await doctorApi.getDoctorAppointments(filterDate.value || undefined)
     if (res?.success) {
       appointments.value = res.payload?.appointments || []
+      pagination.currentPage = 1
     } else {
       showNotice('error', res?.message || '加载预约列表失败')
     }
@@ -290,7 +317,7 @@ const handleDischarge = async (appt) => {
     appointmentId: appt.appointmentId
   })
   if (res?.success) {
-    showNotice('success', res.message || '出院办理成功')
+    showNotice('success', formatDischargeMessage(res))
     await loadAppointments()
   } else {
     showNotice('error', res?.message || '出院办理失败')

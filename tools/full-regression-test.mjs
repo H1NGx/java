@@ -426,13 +426,18 @@ try {
     ok(await patientMain.delete('/api/patient/profile', { password: patientMainPassword }), 'patient self delete');
   });
 
-  await step('nurse check-in/start/pickup/inpatient nursing', async () => {
+  await step('patient self check-in, nurse start/pickup/inpatient nursing', async () => {
     const nurse = new Client('rich-nurse');
     ok(await nurse.post('/api/auth/staff/login', { username: 'nur000001', password: '123456' }), 'nurse login');
     let result = ok(await nurse.get('/api/nurse/check-ins/today'), 'nurse today queue');
     const pendingAppointment = asArray(result.payload.appointments).find(item => item.status === PENDING_VISIT);
-    assert(pendingAppointment, 'no pending appointment for nurse check-in');
-    ok(await nurse.post(`/api/nurse/check-ins/${pendingAppointment.appointmentId}`, {}), 'nurse check-in');
+    assert(pendingAppointment, 'no pending appointment for patient check-in');
+    expectedFail(await nurse.post(`/api/nurse/check-ins/${pendingAppointment.appointmentId}`, {}), 'nurse cannot check in for patient');
+    const checkInPatient = new Client('check-in-patient');
+    const checkInUsername = `p${String(pendingAppointment.patientId).padStart(6, '0')}`;
+    ok(await checkInPatient.post('/api/auth/patient/login', { username: checkInUsername, password: '123456' }), 'check-in patient login');
+    ok(await checkInPatient.post(`/api/patient/appointments/${pendingAppointment.appointmentId}/check-in`, {}), 'patient self check-in');
+    await checkInPatient.post('/api/auth/logout', {});
     ok(await nurse.put(`/api/nurse/check-ins/${pendingAppointment.appointmentId}/start`, {}), 'nurse start consultation');
     result = ok(await nurse.get('/api/nurse/drug-orders'), 'nurse drug orders');
     const pendingOrder = asArray(result.payload.orders)
@@ -504,7 +509,7 @@ try {
       contact: `1376${suffix}`,
       idCard: `120101198201${suffix.padStart(6, '0')}`,
       password: '123456',
-      nurseIds: []
+      nurseIds: [1]
     }), 'create temp order doctor');
     const doctorId = result.payload.doctor.doctorId;
     const doctorUsername = result.payload.account.username;

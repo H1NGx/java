@@ -26,7 +26,7 @@
 
           <span id="selected-label" class="d5">已选择：{{ selectedLabel }}</span>
           <span class="d4">日期</span>
-          <input v-model="appointmentDate" class="d3" name="date1" type="date">
+          <input v-model="appointmentDate" class="d3" name="date1" type="date" :min="todayDate">
           <input id="add" :disabled="submitting" type="submit" :value="submitting ? '新增中' : '新增'">
         </form>
       </section>
@@ -47,7 +47,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="appointment in appointments" :key="appointment.appointmentId">
+              <tr v-for="appointment in pagedAppointments" :key="appointment.appointmentId">
                 <td class="t2">{{ appointment.appointmentId }}</td>
                 <td class="t2">{{ appointment.departmentName || appointment.departmentId }}</td>
                 <td class="t2">{{ appointment.doctorName || appointment.doctorId }}</td>
@@ -55,20 +55,29 @@
                 <td class="t2">{{ formatDate(appointment.appointmentDate) }}</td>
                 <td class="t2">{{ appointment.status }}</td>
                 <td class="t2">
-                  <input
-                    v-if="appointment.status === '待就诊'"
-                    id="del"
-                    type="button"
-                    value="取消预约"
-                    @click="cancelAppointment(appointment)"
-                  >
-                  <input
-                    v-else
-                    id="del"
-                    type="button"
-                    value="删除"
-                    @click="deleteAppointment(appointment)"
-                  >
+                  <div class="inline-row-actions">
+                    <input
+                      v-if="canCheckIn(appointment)"
+                      class="button"
+                      type="button"
+                      value="签到"
+                      @click="checkInAppointment(appointment)"
+                    >
+                    <input
+                      v-if="appointment.status === '待就诊'"
+                      id="del"
+                      type="button"
+                      value="取消预约"
+                      @click="cancelAppointment(appointment)"
+                    >
+                    <input
+                      v-else
+                      id="del"
+                      type="button"
+                      value="删除"
+                      @click="deleteAppointment(appointment)"
+                    >
+                  </div>
                 </td>
               </tr>
               <tr v-if="!loading && appointments.length === 0">
@@ -80,13 +89,24 @@
             </tbody>
           </table>
         </div>
+        <div class="legacy-pagination">
+          <el-pagination
+            v-model:current-page="pagination.currentPage"
+            v-model:page-size="pagination.pageSize"
+            :page-sizes="[10, 15, 20]"
+            :total="appointments.length"
+            layout="total, sizes, prev, pager, next"
+            background
+            @size-change="pagination.currentPage = 1"
+          />
+        </div>
       </section>
     </div>
   </LegacyPatientLayout>
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import LegacyPatientLayout from '../../components/LegacyPatientLayout.vue'
 import { getDepartments, getDoctors } from '../../api/auth'
@@ -99,13 +119,29 @@ const loading = ref(false)
 const submitting = ref(false)
 const selectedDept = ref('')
 const selectedDoctor = ref('')
-const appointmentDate = ref('')
+const toDateInputValue = (date) => {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+const todayDate = toDateInputValue(new Date())
+const appointmentDate = ref(todayDate)
+const pagination = reactive({
+  currentPage: 1,
+  pageSize: 10
+})
 const notice = ref({ type: '', text: '' })
 
 const selectedLabel = computed(() => {
   const dep = departments.value.find(item => String(item.departmentId) === String(selectedDept.value))
   const doc = doctors.value.find(item => String(item.doctorId) === String(selectedDoctor.value))
   return `${dep?.name || ''} ${doc?.name || ''}`.trim()
+})
+
+const pagedAppointments = computed(() => {
+  const start = (pagination.currentPage - 1) * pagination.pageSize
+  return appointments.value.slice(start, start + pagination.pageSize)
 })
 
 const showNotice = (type, text) => {
@@ -121,12 +157,21 @@ const formatDate = (value) => {
   return String(value).replace('T', ' ').slice(0, 19)
 }
 
+const isToday = (value) => {
+  return value ? String(value).slice(0, 10) === todayDate : false
+}
+
+const canCheckIn = (appointment) => {
+  return appointment.status === '待就诊' && isToday(appointment.appointmentDate)
+}
+
 const loadAppointments = async () => {
   loading.value = true
   try {
     const res = await patientApi.getPatientAppointments()
     if (res?.success) {
       appointments.value = res.payload?.appointments || []
+      pagination.currentPage = 1
     } else {
       showNotice('error', res?.message || '预约记录加载失败')
     }
@@ -161,12 +206,16 @@ const submitAppointment = async () => {
     showNotice('error', '请完整选择科室、医生和预约日期')
     return
   }
+  if (appointmentDate.value < todayDate) {
+    showNotice('error', '只能预约今天及以后的日期')
+    return
+  }
   submitting.value = true
   try {
     const res = await patientApi.createAppointment({
       departmentId: selectedDept.value,
       doctorId: selectedDoctor.value,
-      appointmentDate: `${appointmentDate.value} 23:59:59`
+      appointmentDate: `${appointmentDate.value} 09:00:00`
     })
     if (res?.success) {
       showNotice('info', res.message || '预约成功')
@@ -176,6 +225,16 @@ const submitAppointment = async () => {
     }
   } finally {
     submitting.value = false
+  }
+}
+
+const checkInAppointment = async (appointment) => {
+  const res = await patientApi.checkInAppointment(appointment.appointmentId)
+  if (res?.success) {
+    showNotice('info', res.message || '签到成功')
+    await loadAppointments()
+  } else {
+    showNotice('error', res?.message || '签到失败')
   }
 }
 

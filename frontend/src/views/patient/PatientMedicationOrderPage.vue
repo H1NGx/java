@@ -24,7 +24,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="order in orders" :key="order.orderId">
+              <tr v-for="order in pagedOrders" :key="order.orderId">
                 <td class="t1">{{ order.orderId }}</td>
                 <td class="t2">{{ order.patientName || order.patientId }}</td>
                 <td class="t2">{{ order.doctorName || order.doctorId }}</td>
@@ -43,6 +43,17 @@
               </tr>
             </tbody>
           </table>
+        </div>
+        <div class="legacy-pagination">
+          <el-pagination
+            v-model:current-page="pagination.currentPage"
+            v-model:page-size="pagination.pageSize"
+            :page-sizes="[10, 15, 20]"
+            :total="orders.length"
+            layout="total, sizes, prev, pager, next"
+            background
+            @size-change="pagination.currentPage = 1"
+          />
         </div>
       </div>
     </div>
@@ -94,7 +105,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import LegacyPatientLayout from '../../components/LegacyPatientLayout.vue'
 import * as patientApi from '../../api/patient'
@@ -102,6 +113,10 @@ import * as patientApi from '../../api/patient'
 const doctorNameFilter = ref('')
 const orders = ref([])
 const loading = ref(false)
+const pagination = reactive({
+  currentPage: 1,
+  pageSize: 10
+})
 const detailLoading = ref(false)
 const dialogVisible = ref(false)
 const currentOrder = ref(null)
@@ -119,6 +134,11 @@ const formatCurrency = (value) => {
 
 const pickupStatusText = computed(() => currentOrder.value?.pickupStatus || '未取药')
 
+const pagedOrders = computed(() => {
+  const start = (pagination.currentPage - 1) * pagination.pageSize
+  return orders.value.slice(start, start + pagination.pageSize)
+})
+
 const loadOrders = async () => {
   loading.value = true
   try {
@@ -126,6 +146,7 @@ const loadOrders = async () => {
     const res = await patientApi.getPatientDrugOrders(params)
     if (res?.success) {
       orders.value = res.payload?.orders || []
+      pagination.currentPage = 1
     } else {
       ElMessage.error(res?.message || '加载药品订单失败')
     }

@@ -4,14 +4,14 @@
       <div class="nurse-panel-header">
         <div>
           <h3>今日签到队列</h3>
-          <p>按患者签到顺序安排医生开始就诊</p>
+          <p>患者自助签到后，护士按状态和号序安排就诊</p>
         </div>
         <el-button :loading="loading" type="primary" @click="loadQueue">刷新</el-button>
       </div>
 
       <el-table
         v-loading="loading"
-        :data="queue"
+        :data="pagedQueue"
         border
         stripe
         empty-text="今日暂无待处理预约"
@@ -31,20 +31,12 @@
         </el-table-column>
         <el-table-column prop="status" label="状态" width="110">
           <template #default="{ row }">
-            <el-tag :type="statusType(row.status)">{{ row.status || '待就诊' }}</el-tag>
+            <el-tag :type="statusType(row.status)">{{ statusLabel(row.status) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="220" fixed="right">
+        <el-table-column label="操作" width="140" fixed="right">
           <template #default="{ row }">
             <div class="nurse-row-actions">
-              <el-button
-                size="small"
-                type="primary"
-                :disabled="row.status !== '待就诊'"
-                @click="handleCheckIn(row)"
-              >
-                签到
-              </el-button>
               <el-button
                 size="small"
                 type="success"
@@ -57,18 +49,38 @@
           </template>
         </el-table-column>
       </el-table>
+      <div class="legacy-pagination">
+        <el-pagination
+          v-model:current-page="pagination.currentPage"
+          v-model:page-size="pagination.pageSize"
+          :page-sizes="[10, 15, 20]"
+          :total="queue.length"
+          layout="total, sizes, prev, pager, next"
+          background
+          @size-change="pagination.currentPage = 1"
+        />
+      </div>
     </section>
   </LegacyNurseLayout>
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import LegacyNurseLayout from '../../components/LegacyNurseLayout.vue'
 import * as nurseApi from '../../api/nurse'
 
 const queue = ref([])
 const loading = ref(false)
+const pagination = reactive({
+  currentPage: 1,
+  pageSize: 10
+})
+
+const pagedQueue = computed(() => {
+  const start = (pagination.currentPage - 1) * pagination.pageSize
+  return queue.value.slice(start, start + pagination.pageSize)
+})
 
 const formatDate = (value) => {
   if (!value) return '-'
@@ -79,8 +91,14 @@ const statusType = (status) => {
   if (status === '待就诊') return 'warning'
   if (status === '已签到') return 'primary'
   if (status === '就诊中') return 'success'
+  if (status === '住院中') return 'success'
   if (status === '已完成') return 'info'
+  if (status === '已出院') return 'info'
   return 'info'
+}
+
+const statusLabel = (status) => {
+  return status === '待就诊' ? '未签到' : (status || '未签到')
 }
 
 const loadQueue = async () => {
@@ -89,21 +107,12 @@ const loadQueue = async () => {
     const res = await nurseApi.getTodayCheckIns()
     if (res?.success) {
       queue.value = res.payload?.appointments || []
+      pagination.currentPage = 1
     } else {
       ElMessage.error(res?.message || '加载签到队列失败')
     }
   } finally {
     loading.value = false
-  }
-}
-
-const handleCheckIn = async (row) => {
-  const res = await nurseApi.checkInAppointment(row.appointmentId)
-  if (res?.success) {
-    ElMessage.success(res.message || '签到成功')
-    await loadQueue()
-  } else {
-    ElMessage.error(res?.message || '签到失败')
   }
 }
 

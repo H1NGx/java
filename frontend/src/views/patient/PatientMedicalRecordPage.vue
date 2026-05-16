@@ -23,7 +23,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="record in records" :key="record.recordId">
+              <tr v-for="record in pagedRecords" :key="record.recordId">
                 <td class="t2">{{ record.doctorName || record.doctorId }}</td>
                 <td class="t2">{{ wardLabel(record) }}</td>
                 <td class="t2">{{ record.wardLocation || '--' }}</td>
@@ -41,6 +41,17 @@
               </tr>
             </tbody>
           </table>
+        </div>
+        <div class="legacy-pagination">
+          <el-pagination
+            v-model:current-page="pagination.currentPage"
+            v-model:page-size="pagination.pageSize"
+            :page-sizes="[10, 15, 20]"
+            :total="records.length"
+            layout="total, sizes, prev, pager, next"
+            background
+            @size-change="pagination.currentPage = 1"
+          />
         </div>
       </div>
     </div>
@@ -68,7 +79,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import LegacyPatientLayout from '../../components/LegacyPatientLayout.vue'
 import * as patientApi from '../../api/patient'
@@ -76,6 +87,10 @@ import * as patientApi from '../../api/patient'
 const records = ref([])
 const filterDate = ref('')
 const loading = ref(false)
+const pagination = reactive({
+  currentPage: 1,
+  pageSize: 10
+})
 const detailLoading = ref(false)
 const dialogVisible = ref(false)
 const currentRecord = ref(null)
@@ -106,12 +121,18 @@ const medicationNames = computed(() => {
     .join(', ') || '无药品信息'
 })
 
+const pagedRecords = computed(() => {
+  const start = (pagination.currentPage - 1) * pagination.pageSize
+  return records.value.slice(start, start + pagination.pageSize)
+})
+
 const loadRecords = async () => {
   loading.value = true
   try {
     const res = await patientApi.getPatientMedicalRecords(filterDate.value || undefined)
     if (res?.success) {
       records.value = res.payload?.records || []
+      pagination.currentPage = 1
     } else {
       ElMessage.error(res?.message || '加载医疗记录失败')
     }

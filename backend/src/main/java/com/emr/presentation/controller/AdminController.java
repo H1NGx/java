@@ -255,7 +255,8 @@ public class AdminController {
         if (isBlank(doctor.getName())) return ActionResult.fail("医生姓名不能为空");
         ActionResult validation = validateDoctor(doctor, null);
         if (validation != null) return validation;
-        ActionResult nurseValidation = validateDoctorNurseAssignment(doctor, asLongList(body.get("nurseIds")));
+        List<Long> nurseIds = doctorNurseIds(body);
+        ActionResult nurseValidation = validateDoctorNurseAssignment(doctor, nurseIds);
         if (nurseValidation != null) return nurseValidation;
         doctorMapper.insert(doctor);
 
@@ -273,7 +274,7 @@ public class AdminController {
             return ActionResult.fail("医生登录账号已存在");
         }
         doctorAccountMapper.insert(account);
-        syncDoctorNurses(doctor.getDoctorId(), asLongList(body.get("nurseIds")));
+        syncDoctorNurses(doctor.getDoctorId(), nurseIds);
         return ActionResult.ok("医生已新增", Map.of("doctor", doctor, "account", account));
     }
 
@@ -287,11 +288,12 @@ public class AdminController {
         doctor.setDoctorId(id);
         ActionResult validation = validateDoctor(doctor, id);
         if (validation != null) return validation;
-        ActionResult nurseValidation = validateDoctorNurseAssignment(doctor, asLongList(body.get("nurseIds")));
+        List<Long> nurseIds = doctorNurseIds(body);
+        ActionResult nurseValidation = validateDoctorNurseAssignment(doctor, nurseIds);
         if (nurseValidation != null) return nurseValidation;
         int changed = doctorMapper.updateById(doctor);
         if (changed <= 0) return ActionResult.fail("医生不存在或未变更");
-        syncDoctorNurses(id, asLongList(body.get("nurseIds")));
+        syncDoctorNurses(id, nurseIds);
         return ActionResult.ok("医生已更新");
     }
 
@@ -838,6 +840,9 @@ public class AdminController {
     }
 
     private ActionResult validateDoctorNurseAssignment(Doctor doctor, List<Long> nurseIds) {
+        if (nurseIds.size() != 1) {
+            return ActionResult.fail("每名医生必须且只能分配一名同科室负责护士");
+        }
         for (Long nurseId : nurseIds) {
             Nurse nurse = nurseMapper.selectById(nurseId);
             if (nurse == null) return ActionResult.fail("所选护士不存在: " + nurseId);
@@ -846,6 +851,13 @@ public class AdminController {
             }
         }
         return null;
+    }
+
+    private List<Long> doctorNurseIds(Map<String, Object> body) {
+        List<Long> nurseIds = asLongList(body.get("nurseIds"));
+        if (!nurseIds.isEmpty()) return nurseIds;
+        Long nurseId = asLong(body.get("nurseId"));
+        return nurseId == null ? List.of() : List.of(nurseId);
     }
 
     private ActionResult validatePatient(Patient patient, Long currentPatientId) {

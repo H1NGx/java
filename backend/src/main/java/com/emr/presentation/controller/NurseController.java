@@ -58,38 +58,7 @@ public class NurseController {
     @PostMapping("/check-ins/{appointmentId}")
     @Transactional
     public ActionResult checkIn(@PathVariable Long appointmentId, HttpSession session) {
-        Long nurseId = getNurseId(session);
-        if (nurseId == null) return ActionResult.fail("无护士权限");
-        Appointment appointment = appointmentMapper.selectById(appointmentId);
-        if (appointment == null) return ActionResult.fail("预约不存在");
-        ActionResult accessDenied = requireAssignedDoctor(nurseId, appointment.getDoctorId());
-        if (accessDenied != null) return accessDenied;
-        if (!Objects.equals(LocalDate.now(), appointment.getAppointmentDate().toLocalDate())) {
-            return ActionResult.fail("只能为当天预约签到");
-        }
-        if (!"待就诊".equals(appointment.getStatus())) {
-            return ActionResult.fail("只有待就诊预约可以签到");
-        }
-
-        CheckInRecord existing = checkInRecordMapper.getByAppointmentId(appointmentId);
-        if (existing != null) {
-            return ActionResult.ok("该预约已签到", Map.of("checkIn", existing));
-        }
-
-        LocalDate today = LocalDate.now();
-        int sequenceNo = checkInRecordMapper.getMaxSequenceNo(appointment.getDoctorId(), today) + 1;
-        CheckInRecord record = new CheckInRecord();
-        record.setAppointmentId(appointmentId);
-        record.setPatientId(appointment.getPatientId());
-        record.setDoctorId(appointment.getDoctorId());
-        record.setNurseId(nurseId);
-        record.setCheckInDate(today);
-        record.setSequenceNo(sequenceNo);
-        record.setCheckInTime(LocalDateTime.now());
-        record.setStatus("已签到");
-        checkInRecordMapper.insert(record);
-        appointmentMapper.updateStatus(appointmentId, "已签到");
-        return ActionResult.ok("签到成功", Map.of("checkIn", record));
+        return ActionResult.fail("签到需要由患者本人在预约管理中完成");
     }
 
     @PutMapping("/check-ins/{appointmentId}/start")
