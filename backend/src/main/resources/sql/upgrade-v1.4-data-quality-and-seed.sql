@@ -99,6 +99,36 @@ SELECT d.doctor_id, n.nurse_id
 FROM doctors d
 JOIN nurses n ON n.department_id = d.department_id;
 
+-- 固定演示业务数据保持幂等：仅清理 10001-10007 这组种子预约/住院链路。
+-- 这样自动化测试后重复执行脚本，会恢复为标准演示状态，不会误删用户新增业务。
+DELETE od FROM order_detail od
+JOIN medication_orders mo ON mo.order_id = od.order_id
+WHERE mo.order_id IN (10001, 10002, 10003)
+   OR mo.appointment_id BETWEEN 10001 AND 10007
+   OR mo.medical_record_id IN (
+        SELECT record_id FROM medical_records
+        WHERE appointment_id BETWEEN 10001 AND 10007
+           OR admission_id IN (10001, 10002, 10003)
+   );
+DELETE FROM order_detail WHERE order_id IN (10001, 10002, 10003);
+DELETE FROM medication_orders
+WHERE order_id IN (10001, 10002, 10003)
+   OR appointment_id BETWEEN 10001 AND 10007
+   OR medical_record_id IN (
+        SELECT record_id FROM medical_records
+        WHERE appointment_id BETWEEN 10001 AND 10007
+           OR admission_id IN (10001, 10002, 10003)
+   );
+DELETE FROM nursing_records WHERE admission_id IN (10001, 10002, 10003);
+DELETE FROM admission_nurse_relations WHERE admission_id IN (10001, 10002, 10003);
+DELETE FROM check_in_records WHERE appointment_id BETWEEN 10001 AND 10007;
+DELETE FROM medical_records
+WHERE record_id IN (10001, 10002, 10003, 10004, 10005)
+   OR appointment_id BETWEEN 10001 AND 10007
+   OR admission_id IN (10001, 10002, 10003);
+DELETE FROM admission_records WHERE admission_id IN (10001, 10002, 10003);
+DELETE FROM appointments WHERE appointment_id BETWEEN 10001 AND 10007;
+
 -- 业务数据补齐：当天门诊队列、医生完成就诊验证、住院护理、护士取药。
 INSERT INTO appointments (appointment_id, patient_id, doctor_id, department_id, appointment_date, status) VALUES
 (10001, 1, 1, 1, '2026-05-16 09:00:00', '待就诊'),
