@@ -10,9 +10,11 @@ import com.emr.domain.entity.Doctor;
 import com.emr.domain.entity.Drug;
 import com.emr.domain.entity.MedicalRecord;
 import com.emr.domain.entity.MedicationOrder;
+import com.emr.domain.entity.NursingRecord;
 import com.emr.domain.entity.OrderDetail;
 import com.emr.domain.entity.Pharmacy;
 import com.emr.domain.entity.Ward;
+import com.emr.infrastructure.mapper.AdmissionNurseRelationMapper;
 import com.emr.infrastructure.mapper.AdmissionRecordMapper;
 import com.emr.infrastructure.mapper.AppointmentMapper;
 import com.emr.infrastructure.mapper.DoctorMapper;
@@ -20,6 +22,7 @@ import com.emr.infrastructure.mapper.DoctorNurseRelationMapper;
 import com.emr.infrastructure.mapper.DrugMapper;
 import com.emr.infrastructure.mapper.MedicalRecordMapper;
 import com.emr.infrastructure.mapper.MedicationOrderMapper;
+import com.emr.infrastructure.mapper.NursingRecordMapper;
 import com.emr.infrastructure.mapper.OrderDetailMapper;
 import com.emr.infrastructure.mapper.PharmacyMapper;
 import com.emr.infrastructure.mapper.WardMapper;
@@ -40,6 +43,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -61,7 +65,9 @@ public class DoctorController {
     private final DrugMapper drugMapper;
     private final PharmacyMapper pharmacyMapper;
     private final AdmissionRecordMapper admissionRecordMapper;
+    private final AdmissionNurseRelationMapper admissionNurseRelationMapper;
     private final DoctorNurseRelationMapper doctorNurseRelationMapper;
+    private final NursingRecordMapper nursingRecordMapper;
 
     private Long getDoctorId(HttpSession session) {
         Long doctorId = (Long) session.getAttribute("doctorUserId");
@@ -115,6 +121,7 @@ public class DoctorController {
 
         treatmentController.updateAdmissionRecord(admission.getAdmissionId(), dischargeDate, "已出院");
         treatmentController.updateBedStatus(admission.getWardId(), true);
+        admissionNurseRelationMapper.updateStatusByAdmissionId(admission.getAdmissionId(), "已结束");
         medicalRecordMapper.updateStatusByAdmissionId(admission.getAdmissionId(), "已出院", dischargeDate);
         if (admission.getAppointmentId() != null) {
             appointmentMapper.updateStatus(admission.getAppointmentId(), "已出院");
@@ -199,7 +206,25 @@ public class DoctorController {
         MedicalRecord record = medicalRecordMapper.getMedicalRecordDetailById(id);
         if (record == null || !Objects.equals(record.getDoctorId(), doctorId)) return ActionResult.fail("未找到处方信息");
         List<String> medications = orderDetailMapper.getMedicationNamesByMedicalRecordId(id);
-        return ActionResult.ok("ok", Map.of("prescription", record, "medications", medications));
+        List<MedicationOrder> orders = medicationOrderMapper.getOrdersByMedicalRecordId(id);
+        Map<Long, List<OrderDetail>> orderDetails = new HashMap<>();
+        for (MedicationOrder order : orders) {
+            orderDetails.put(order.getOrderId(), orderDetailMapper.getDetailByOrderId(order.getOrderId()));
+        }
+        AdmissionRecord admission = record.getAdmissionId() == null
+                ? null
+                : admissionRecordMapper.getAdmissionDetailById(record.getAdmissionId());
+        List<NursingRecord> nursingRecords = record.getAdmissionId() == null
+                ? List.of()
+                : nursingRecordMapper.getByAdmissionId(record.getAdmissionId());
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("prescription", record);
+        payload.put("medications", medications);
+        payload.put("orders", orders);
+        payload.put("orderDetails", orderDetails);
+        payload.put("nursingRecords", nursingRecords);
+        if (admission != null) payload.put("admission", admission);
+        return ActionResult.ok("ok", payload);
     }
 
     @PostMapping("/drug-orders")
@@ -210,11 +235,19 @@ public class DoctorController {
         Long departmentId = parseLong(body.get("departmentId"));
         Long appointmentId = parseLong(body.get("appointmentId"));
         Long medicalRecordId = parseLong(body.get("medicalRecordId"));
+        String diagnosis = asString(body.get("diagnosis"));
+        String treatmentPlan = asString(body.get("treatmentPlan"));
+        String prescriptionContent = asString(body.get("prescriptionContent"));
+        String advice = asString(body.get("advice"));
+        String medicationInstruction = asString(body.get("medicationInstruction"));
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> drugItems = (List<Map<String, Object>>) body.get("drugItems");
 
         return treatmentController.createMedicationOrder(patientId, doctorId, pharmacyId,
-                departmentId, appointmentId, medicalRecordId, drugItems);
+                departmentId, appointmentId, medicalRecordId, diagnosis,
+                firstNonBlank(advice, treatmentPlan),
+                firstNonBlank(medicationInstruction, prescriptionContent),
+                drugItems);
     }
 
     @GetMapping("/drug-orders")
@@ -316,6 +349,11 @@ public class DoctorController {
 
     private String asString(Object value) {
         return value == null ? null : value.toString();
+    }
+
+    private String firstNonBlank(String first, String second) {
+        if (!isBlank(first)) return first.trim();
+        return isBlank(second) ? null : second.trim();
     }
 
     private LocalDate parseOptionalDate(String value) {

@@ -61,6 +61,13 @@ public interface AppointmentMapper extends BaseMapper<Appointment> {
                                   @Param("patientId") Long patientId,
                                   @Param("date") String date);
 
+    @Select("SELECT COUNT(1) FROM appointments " +
+            "WHERE doctor_id = #{doctorId} AND status = '\u5c31\u8bca\u4e2d' " +
+            "AND DATE(appointment_date) = (SELECT DATE(a.appointment_date) FROM appointments a WHERE a.appointment_id = #{appointmentId}) " +
+            "AND appointment_id <> #{appointmentId}")
+    int countOtherInConsultation(@Param("doctorId") Long doctorId,
+                                 @Param("appointmentId") Long appointmentId);
+
     @Update("UPDATE appointments SET status = #{status} WHERE appointment_id = #{appointmentId}")
     void updateStatus(@Param("appointmentId") Long appointmentId, @Param("status") String status);
 

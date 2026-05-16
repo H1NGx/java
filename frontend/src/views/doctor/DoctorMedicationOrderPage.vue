@@ -143,9 +143,16 @@ import LegacyDoctorLayout from '../../components/LegacyDoctorLayout.vue'
 import * as doctorApi from '../../api/doctor'
 import { showFeedback } from '../../utils/feedback'
 
+const toDateInputValue = (date) => {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 const filterPatientName = ref('')
 const filterOrderId = ref('')
-const filterOrderDate = ref('')
+const filterOrderDate = ref(toDateInputValue(new Date()))
 const orders = ref([])
 const loading = ref(false)
 const pagination = reactive({

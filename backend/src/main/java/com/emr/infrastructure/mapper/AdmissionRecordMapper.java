@@ -66,6 +66,34 @@ public interface AdmissionRecordMapper extends BaseMapper<AdmissionRecord> {
             "ORDER BY active.admission_date DESC")
     List<AdmissionRecord> getActiveAdmissionsByNurseId(@Param("nurseId") Long nurseId);
 
+    @Select("SELECT ar.admission_id, ar.patient_id, ar.ward_id, ar.appointment_id, " +
+            "ar.admission_date, ar.discharge_date, ar.admission_reason, ar.status, " +
+            "p.name AS patient_name, w.type AS ward_type, w.location AS ward_location, " +
+            "d.name AS doctor_name, " +
+            "(SELECT GROUP_CONCAT(DISTINCT n.name ORDER BY n.nurse_id SEPARATOR '\u3001') " +
+            " FROM admission_nurse_relations anr " +
+            " JOIN nurses n ON n.nurse_id = anr.nurse_id " +
+            " WHERE anr.admission_id = ar.admission_id) AS nurse_names " +
+            "FROM admission_records ar " +
+            "LEFT JOIN appointments a ON a.appointment_id = ar.appointment_id " +
+            "LEFT JOIN medical_records mr ON mr.admission_id = ar.admission_id " +
+            "LEFT JOIN patients p ON ar.patient_id = p.patient_id " +
+            "LEFT JOIN wards w ON ar.ward_id = w.ward_id " +
+            "LEFT JOIN doctors d ON d.doctor_id = COALESCE(mr.doctor_id, a.doctor_id) " +
+            "WHERE (EXISTS (SELECT 1 FROM admission_nurse_relations anr " +
+            "               WHERE anr.admission_id = ar.admission_id AND anr.nurse_id = #{nurseId}) " +
+            "       OR EXISTS (SELECT 1 FROM doctor_nurse_relations dnr " +
+            "                  WHERE dnr.doctor_id = COALESCE(mr.doctor_id, a.doctor_id) AND dnr.nurse_id = #{nurseId})) " +
+            "AND (#{status} IS NULL OR #{status} = '' OR ar.status = #{status}) " +
+            "AND (#{admissionDate} IS NULL OR #{admissionDate} = '' OR DATE(ar.admission_date) = #{admissionDate}) " +
+            "GROUP BY ar.admission_id, ar.patient_id, ar.ward_id, ar.appointment_id, " +
+            "ar.admission_date, ar.discharge_date, ar.admission_reason, ar.status, " +
+            "p.name, w.type, w.location, d.name " +
+            "ORDER BY CASE ar.status WHEN '\u4f4f\u9662\u4e2d' THEN 0 ELSE 1 END, ar.admission_date DESC")
+    List<AdmissionRecord> getAdmissionsByNurseId(@Param("nurseId") Long nurseId,
+                                                  @Param("status") String status,
+                                                  @Param("admissionDate") String admissionDate);
+
     @Select("SELECT ar.*, p.name AS patient_name, w.type AS ward_type, " +
             "w.location AS ward_location " +
             "FROM admission_records ar " +

@@ -141,6 +141,9 @@ public class NurseController {
         if (!"已签到".equals(appointment.getStatus())) {
             return ActionResult.fail("只有已签到预约可以开始就诊");
         }
+        if (appointmentMapper.countOtherInConsultation(appointment.getDoctorId(), appointmentId) > 0) {
+            return ActionResult.fail("该医生当前已有正在就诊患者，请先完成当前就诊后再安排下一位");
+        }
         CheckInRecord record = checkInRecordMapper.getByAppointmentId(appointmentId);
         if (record == null) return ActionResult.fail("请先完成签到");
         appointmentMapper.updateStatus(appointmentId, "就诊中");
@@ -199,10 +202,18 @@ public class NurseController {
     }
 
     @GetMapping("/inpatients")
-    public ActionResult getInpatients(HttpSession session) {
+    public ActionResult getInpatients(@RequestParam(required = false) String status,
+                                      @RequestParam(required = false) String admissionDate,
+                                      HttpSession session) {
         Long nurseId = getNurseId(session);
         if (nurseId == null) return ActionResult.fail("无护士权限");
-        List<AdmissionRecord> inpatients = admissionRecordMapper.getActiveAdmissionsByNurseId(nurseId);
+        LocalDate queryDate = parseOptionalDate(admissionDate);
+        if (!isBlank(admissionDate) && queryDate == null) return ActionResult.fail("日期格式错误");
+        List<AdmissionRecord> inpatients = admissionRecordMapper.getAdmissionsByNurseId(
+                nurseId,
+                normalizeStatus(status),
+                queryDate == null ? null : queryDate.toString()
+        );
         return ActionResult.ok("ok", Map.of("inpatients", inpatients));
     }
 
@@ -233,6 +244,9 @@ public class NurseController {
         if (!hasAdmissionAccess(nurseId, admissionId)) return ActionResult.fail("无权记录该患者护理信息");
         AdmissionRecord admission = admissionRecordMapper.getAdmissionDetailById(admissionId);
         if (admission == null) return ActionResult.fail("住院记录不存在");
+        if (admission.getDischargeDate() != null || "已出院".equals(admission.getStatus())) {
+            return ActionResult.fail("患者已出院，护理记录只允许查看，不能继续新增");
+        }
         String content = asString(body.get("content"));
         if (isBlank(content)) return ActionResult.fail("护理内容不能为空");
 
@@ -274,8 +288,13 @@ public class NurseController {
         if (admissionNurseRelationMapper.countByAdmissionAndNurse(admissionId, nurseId) > 0) {
             return true;
         }
-        return admissionRecordMapper.getActiveAdmissionsByNurseId(nurseId).stream()
+        return admissionRecordMapper.getAdmissionsByNurseId(nurseId, null, null).stream()
                 .anyMatch(item -> Objects.equals(item.getAdmissionId(), admissionId));
+    }
+
+    private String normalizeStatus(String status) {
+        if (isBlank(status) || "全部".equals(status)) return null;
+        return status.trim();
     }
 
     private Long parseLong(Object value) {

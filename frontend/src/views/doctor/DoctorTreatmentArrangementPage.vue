@@ -71,7 +71,7 @@
                 </th>
               </tr>
               <tr v-if="!loading && appointments.length === 0">
-                <td colspan="6" class="appointment-empty">暂无就诊安排</td>
+                <td colspan="6" class="appointment-empty">暂无医疗安排</td>
               </tr>
               <tr v-if="loading">
                 <td colspan="6" class="appointment-empty">加载中...</td>
@@ -139,6 +139,21 @@
         <button type="button" class="close" @click="orderVisible = false">&times;</button>
         <form id="order-form" @submit.prevent="submitDrugOrder">
           <p><strong>当前患者：</strong><span>{{ currentAppointment.patientName }}</span></p>
+
+          <div class="form-field">
+            <label>诊断</label>
+            <input v-model.trim="orderForm.diagnosis" type="text" placeholder="如已有诊疗记录，可用于补充或修正诊断">
+          </div>
+
+          <div class="form-field">
+            <label>医嘱/治疗方案</label>
+            <textarea v-model.trim="orderForm.advice" rows="3" placeholder="请输入本次用药依据、治疗方案或注意事项"></textarea>
+          </div>
+
+          <div class="form-field">
+            <label>用药说明</label>
+            <textarea v-model.trim="orderForm.medicationInstruction" rows="3" placeholder="请输入用药频次、剂量说明或其他备注"></textarea>
+          </div>
 
           <div id="medications-container">
             <div v-for="(item, index) in orderForm.drugItems" :key="index" class="med-row">
@@ -222,6 +237,9 @@ const orderVisible = ref(false)
 const submittingOrder = ref(false)
 const orderForm = ref({
   pharmacyId: '',
+  diagnosis: '',
+  advice: '',
+  medicationInstruction: '',
   drugItems: [{ drugId: '', quantity: 1 }]
 })
 
@@ -392,6 +410,9 @@ const openOrderDialog = (appt) => {
   currentAppointment.value = appt
   orderForm.value = {
     pharmacyId: '',
+    diagnosis: '',
+    advice: '',
+    medicationInstruction: '',
     drugItems: [{ drugId: '', quantity: 1 }]
   }
   orderVisible.value = true
@@ -415,6 +436,10 @@ const submitDrugOrder = async () => {
       appointmentId: currentAppointment.value.appointmentId,
       pharmacyId: orderForm.value.pharmacyId,
       departmentId: currentAppointment.value.departmentId,
+      diagnosis: orderForm.value.diagnosis,
+      advice: orderForm.value.advice,
+      medicationInstruction: orderForm.value.medicationInstruction,
+      prescriptionContent: orderForm.value.medicationInstruction,
       drugItems: orderForm.value.drugItems
     })
     if (res?.success) {

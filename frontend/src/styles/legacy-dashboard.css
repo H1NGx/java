@@ -395,6 +395,14 @@ a {
   width: 150px;
 }
 
+.legacy-workspace .nurse-wide-toolbar {
+  width: min(760px, 100%);
+}
+
+.legacy-workspace .nurse-toolbar .el-select {
+  width: 130px;
+}
+
 .legacy-workspace .nurse-record-filter {
   display: flex;
   align-items: center;
@@ -422,6 +430,10 @@ a {
 }
 
 .legacy-workspace .nurse-care-form {
+  margin-bottom: 16px;
+}
+
+.legacy-workspace .nurse-readonly-alert {
   margin-bottom: 16px;
 }
 
@@ -1110,6 +1122,10 @@ a {
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
 }
 
+.legacy-modal .medical-modal-content {
+  width: min(980px, 94vw);
+}
+
 .legacy-modal .close,
 .legacy-modal-close {
   position: absolute;
@@ -1164,6 +1180,38 @@ a {
 .legacy-modal .detail-value {
   flex: 1;
   color: #334155;
+}
+
+.legacy-modal .medical-section-title {
+  margin: 18px 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #e2e8f0;
+  color: #1a5fb4;
+  font-size: 17px;
+}
+
+.legacy-modal .medical-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 16px;
+}
+
+.legacy-modal .medical-detail-grid .detail-row {
+  min-width: 0;
+}
+
+.legacy-modal .medical-grid-wide,
+.legacy-modal .medical-block-row {
+  grid-column: 1 / -1;
+}
+
+.legacy-modal .medical-block-row .detail-value {
+  white-space: pre-wrap;
+}
+
+.legacy-modal .medical-order-detail {
+  color: #64748b;
+  background: #f8fafc;
 }
 
 .legacy-modal .medication-table,
@@ -1502,6 +1550,10 @@ a {
   .legacy-workspace .nurse-date-filter {
     width: 100%;
     justify-content: flex-start;
+  }
+
+  .legacy-modal .medical-detail-grid {
+    grid-template-columns: 1fr;
   }
 
   .legacy-workspace .admin-search,

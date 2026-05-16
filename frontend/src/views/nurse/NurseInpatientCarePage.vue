@@ -4,23 +4,52 @@
       <div class="nurse-panel-header">
         <div>
           <h3>住院护理</h3>
-          <p>查看关联医生的住院患者并记录护理内容</p>
+          <p>查看负责范围内的住院与出院患者，出院后仅保留护理记录查看权限</p>
         </div>
-        <el-button :loading="loading" type="primary" @click="loadInpatients">刷新</el-button>
+        <div class="nurse-toolbar nurse-wide-toolbar">
+          <el-select v-model="statusFilter" placeholder="住院状态" clearable @change="loadInpatients">
+            <el-option label="全部" value="" />
+            <el-option label="住院中" value="住院中" />
+            <el-option label="已出院" value="已出院" />
+          </el-select>
+          <el-date-picker
+            v-model="admissionDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            placeholder="入院日期"
+            clearable
+            @change="loadInpatients"
+            @clear="loadInpatients"
+          />
+          <el-button :loading="loading" type="primary" @click="loadInpatients">查询</el-button>
+          <el-button @click="clearFilters">全部</el-button>
+        </div>
       </div>
 
-      <el-table v-loading="loading" :data="pagedInpatients" border stripe empty-text="暂无住院患者" class="nurse-table">
-        <el-table-column prop="admissionId" label="住院号" width="100" />
+      <el-table v-loading="loading" :data="pagedInpatients" border stripe empty-text="暂无住院护理记录" class="nurse-table">
+        <el-table-column prop="admissionId" label="住院号" width="96" />
         <el-table-column prop="patientName" label="患者" min-width="120" />
         <el-table-column prop="doctorName" label="主治医生" min-width="120" />
+        <el-table-column prop="status" label="状态" width="110">
+          <template #default="{ row }">
+            <el-tag :type="isDischarged(row) ? 'info' : 'success'">
+              {{ isDischarged(row) ? '已出院' : '住院中' }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="wardType" label="病房类型" width="110" />
         <el-table-column prop="wardLocation" label="病房位置" min-width="150" />
-        <el-table-column prop="admissionDate" label="入院时间" min-width="170">
+        <el-table-column prop="admissionDate" label="入院时间" min-width="165">
           <template #default="{ row }">{{ formatDate(row.admissionDate) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="170" fixed="right">
+        <el-table-column prop="dischargeDate" label="出院时间" min-width="165">
+          <template #default="{ row }">{{ formatDate(row.dischargeDate) }}</template>
+        </el-table-column>
+        <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
-            <el-button size="small" type="primary" @click="openCareDialog(row)">护理记录</el-button>
+            <el-button size="small" :type="isDischarged(row) ? 'info' : 'primary'" @click="openCareDialog(row)">
+              {{ isDischarged(row) ? '查看记录' : '护理记录' }}
+            </el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -37,8 +66,21 @@
       </div>
     </section>
 
-    <el-dialog v-model="careVisible" :title="careTitle" width="780px">
-      <el-form :model="careForm" label-width="90px" class="nurse-care-form">
+    <el-dialog v-model="careVisible" :title="careTitle" width="820px">
+      <el-alert
+        v-if="currentAdmission && isDischarged(currentAdmission)"
+        title="患者已出院，护理记录只允许查看，不能继续新增。"
+        type="info"
+        :closable="false"
+        class="nurse-readonly-alert"
+      />
+
+      <el-form
+        v-if="currentAdmission && !isDischarged(currentAdmission)"
+        :model="careForm"
+        label-width="90px"
+        class="nurse-care-form"
+      >
         <el-form-item label="生命体征">
           <el-input v-model.trim="careForm.vitalSigns" placeholder="如：体温36.6℃，血压120/80" />
         </el-form-item>
@@ -56,7 +98,7 @@
           v-model="recordDate"
           type="date"
           value-format="YYYY-MM-DD"
-          placeholder="选择日期"
+          placeholder="全部日期"
           clearable
           @change="reloadCurrentRecords"
           @clear="reloadCurrentRecords"
@@ -69,7 +111,7 @@
         </el-table-column>
         <el-table-column prop="nurseName" label="护士" width="110" />
         <el-table-column prop="vitalSigns" label="生命体征" min-width="160" />
-        <el-table-column prop="content" label="护理内容" min-width="220" show-overflow-tooltip />
+        <el-table-column prop="content" label="护理内容" min-width="240" show-overflow-tooltip />
       </el-table>
       <div class="legacy-pagination">
         <el-pagination
@@ -94,6 +136,8 @@ import { showFeedback } from '../../utils/feedback'
 
 const inpatients = ref([])
 const loading = ref(false)
+const statusFilter = ref('')
+const admissionDate = ref('')
 const pagination = reactive({
   currentPage: 1,
   pageSize: 10
@@ -112,10 +156,11 @@ const careForm = ref({
   content: ''
 })
 
-const careTitle = computed(() => currentAdmission.value
-  ? `护理记录 - ${currentAdmission.value.patientName || currentAdmission.value.patientId}`
-  : '护理记录'
-)
+const careTitle = computed(() => {
+  if (!currentAdmission.value) return '护理记录'
+  const status = isDischarged(currentAdmission.value) ? '已出院' : '住院中'
+  return `护理记录 - ${currentAdmission.value.patientName || currentAdmission.value.patientId}（${status}）`
+})
 
 const pagedInpatients = computed(() => {
   const start = (pagination.currentPage - 1) * pagination.pageSize
@@ -127,6 +172,10 @@ const pagedRecords = computed(() => {
   return records.value.slice(start, start + recordPagination.pageSize)
 })
 
+const isDischarged = (row) => {
+  return Boolean(row?.dischargeDate) || row?.status === '已出院'
+}
+
 const formatDate = (value) => {
   if (!value) return '-'
   return String(value).replace('T', ' ').slice(0, 16)
@@ -135,7 +184,10 @@ const formatDate = (value) => {
 const loadInpatients = async () => {
   loading.value = true
   try {
-    const res = await nurseApi.getNurseInpatients()
+    const params = {}
+    if (statusFilter.value) params.status = statusFilter.value
+    if (admissionDate.value) params.admissionDate = admissionDate.value
+    const res = await nurseApi.getNurseInpatients(params)
     if (res?.success) {
       inpatients.value = res.payload?.inpatients || []
       pagination.currentPage = 1
@@ -172,6 +224,10 @@ const reloadCurrentRecords = async () => {
 }
 
 const submitCareRecord = async () => {
+  if (!currentAdmission.value || isDischarged(currentAdmission.value)) {
+    showFeedback('error', '已出院患者不能新增护理记录')
+    return
+  }
   if (!careForm.value.content) {
     showFeedback('error', '请填写护理内容')
     return
@@ -193,6 +249,12 @@ const submitCareRecord = async () => {
   } finally {
     saving.value = false
   }
+}
+
+const clearFilters = async () => {
+  statusFilter.value = ''
+  admissionDate.value = ''
+  await loadInpatients()
 }
 
 onMounted(loadInpatients)

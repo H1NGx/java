@@ -175,6 +175,19 @@ public class DoctorTreatmentController {
                 if (appointmentId == null) appointmentId = latestRecord.getAppointmentId();
             }
         }
+        if (medicalRecordId != null) {
+            MedicalRecord record = medicalRecordMapper.selectById(medicalRecordId);
+            if (record == null) return ActionResult.fail("诊疗记录不存在");
+            if (!doctorId.equals(record.getDoctorId()) || !patientId.equals(record.getPatientId())) {
+                return ActionResult.fail("药品订单与诊疗记录不匹配");
+            }
+            if (appointmentId != null && record.getAppointmentId() != null && !appointmentId.equals(record.getAppointmentId())) {
+                return ActionResult.fail("药品订单与预约诊疗记录不匹配");
+            }
+            if (!"就诊中".equals(record.getStatus()) && !"住院中".equals(record.getStatus())) {
+                return ActionResult.fail("已完成或已出院的诊疗记录不能再创建药品订单");
+            }
+        }
         if (medicalRecordId == null) {
             MedicalRecord record = createMedicalRecord(patientId, doctorId, appointmentId,
                     "药品订单", null, "药品订单", null);
@@ -234,6 +247,91 @@ public class DoctorTreatmentController {
         medicationOrderMapper.updateById(order);
 
         return ActionResult.ok("药品订单创建成功", Map.of("orderId", order.getOrderId()));
+    }
+
+    @Transactional
+    public ActionResult createMedicationOrder(Long patientId, Long doctorId, Long pharmacyId,
+                                               Long departmentId, Long appointmentId, Long medicalRecordId,
+                                               String diagnosis, String treatmentPlan, String prescriptionContent,
+                                               List<Map<String, Object>> drugItems) {
+        if (patientId == null || doctorId == null || pharmacyId == null) {
+            return ActionResult.fail("药品订单信息不完整");
+        }
+        Patient patient = patientMapper.selectById(patientId);
+        if (patient == null) return ActionResult.fail("患者不存在");
+        Doctor doctor = doctorMapper.selectById(doctorId);
+        if (doctor == null) return ActionResult.fail("医生不存在");
+
+        Appointment appointment = null;
+        MedicalRecord record = null;
+        if (appointmentId != null) {
+            appointment = appointmentMapper.selectById(appointmentId);
+            if (appointment == null) return ActionResult.fail("预约不存在");
+            if (!doctorId.equals(appointment.getDoctorId()) || !patientId.equals(appointment.getPatientId())) {
+                return ActionResult.fail("药品订单与预约信息不匹配");
+            }
+            if (!"就诊中".equals(appointment.getStatus()) && !"住院中".equals(appointment.getStatus())) {
+                return ActionResult.fail("只有就诊中或住院中的患者可以创建药品订单");
+            }
+            record = medicalRecordMapper.getRecordByAppointmentId(appointmentId);
+        }
+
+        if (medicalRecordId != null) {
+            record = medicalRecordMapper.selectById(medicalRecordId);
+            if (record == null) return ActionResult.fail("诊疗记录不存在");
+            if (!doctorId.equals(record.getDoctorId()) || !patientId.equals(record.getPatientId())) {
+                return ActionResult.fail("药品订单与诊疗记录不匹配");
+            }
+        }
+
+        if (record == null && appointmentId == null) {
+            MedicalRecord latest = medicalRecordMapper.getLatestRecordByPatientAndDoctor(patientId, doctorId);
+            if (latest != null && ("就诊中".equals(latest.getStatus()) || "住院中".equals(latest.getStatus()))) {
+                record = latest;
+                appointmentId = latest.getAppointmentId();
+            }
+        }
+
+        if (record == null) {
+            if (isBlank(diagnosis)) return ActionResult.fail("开药前请填写诊断");
+            if (isBlank(treatmentPlan)) return ActionResult.fail("开药前请填写医嘱或治疗方案");
+            record = createMedicalRecord(patientId, doctorId, appointmentId,
+                    diagnosis.trim(), treatmentPlan.trim(), normalizePrescriptionContent(prescriptionContent), null);
+            record.setStatus(appointment == null ? "就诊中" : appointment.getStatus());
+            record.setEndAt(null);
+            medicalRecordMapper.insert(record);
+        } else {
+            if (!"就诊中".equals(record.getStatus()) && !"住院中".equals(record.getStatus())) {
+                return ActionResult.fail("已完成或已出院的诊疗记录不能再创建药品订单");
+            }
+            updateRecordAdvice(record, diagnosis, treatmentPlan, prescriptionContent);
+        }
+
+        return createMedicationOrder(patientId, doctorId, pharmacyId, departmentId,
+                appointmentId, record.getRecordId(), drugItems);
+    }
+
+    private void updateRecordAdvice(MedicalRecord record, String diagnosis, String treatmentPlan, String prescriptionContent) {
+        boolean changed = false;
+        if (!isBlank(diagnosis)) {
+            record.setDiagnosis(diagnosis.trim());
+            changed = true;
+        }
+        if (!isBlank(treatmentPlan)) {
+            record.setTreatmentPlan(treatmentPlan.trim());
+            changed = true;
+        }
+        if (!isBlank(prescriptionContent)) {
+            record.setPrescriptionContent(prescriptionContent.trim());
+            changed = true;
+        }
+        if (changed) {
+            medicalRecordMapper.updateById(record);
+        }
+    }
+
+    private String normalizePrescriptionContent(String prescriptionContent) {
+        return isBlank(prescriptionContent) ? "药品订单用药" : prescriptionContent.trim();
     }
 
     public AdmissionRecord updateAdmissionRecord(Long admissionRecordId, LocalDateTime dischargeDate, String status) {

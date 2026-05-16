@@ -493,8 +493,18 @@ try {
           'nurse queue same-status rows are not sorted by check-in time');
       }
     }
-    const pendingAppointment = queueRows.find(item => item.status === PENDING_VISIT);
-    assert(pendingAppointment, 'no pending appointment for patient check-in');
+    const busyDoctorIds = new Set(queueRows.filter(item => item.status === IN_CONSULTATION).map(item => item.doctorId));
+    const pendingGroups = new Map();
+    for (const row of queueRows.filter(item => item.status === PENDING_VISIT)) {
+      const rows = pendingGroups.get(row.doctorId) || [];
+      rows.push(row);
+      pendingGroups.set(row.doctorId, rows);
+    }
+    const conflictGroup = [...pendingGroups.values()]
+      .find(rows => rows.length >= 2 && !busyDoctorIds.has(rows[0].doctorId));
+    assert(conflictGroup, 'no same-doctor pending appointments for nurse conflict test');
+    const pendingAppointment = conflictGroup[0];
+    const blockedAppointment = conflictGroup[1];
     expectedFail(await nurse.post(`/api/nurse/check-ins/${pendingAppointment.appointmentId}`, {}), 'nurse cannot check in for patient');
     const checkInPatient = new Client('check-in-patient');
     const checkInUsername = `p${String(pendingAppointment.patientId).padStart(6, '0')}`;
@@ -502,6 +512,13 @@ try {
     ok(await checkInPatient.post(`/api/patient/appointments/${pendingAppointment.appointmentId}/check-in`, {}), 'patient self check-in');
     await checkInPatient.post('/api/auth/logout', {});
     ok(await nurse.put(`/api/nurse/check-ins/${pendingAppointment.appointmentId}/start`, {}), 'nurse start consultation');
+    const blockedPatient = new Client('blocked-check-in-patient');
+    const blockedUsername = `p${String(blockedAppointment.patientId).padStart(6, '0')}`;
+    ok(await blockedPatient.post('/api/auth/patient/login', { username: blockedUsername, password: '123456' }), 'blocked patient login');
+    ok(await blockedPatient.post(`/api/patient/appointments/${blockedAppointment.appointmentId}/check-in`, {}), 'blocked patient self check-in');
+    await blockedPatient.post('/api/auth/logout', {});
+    expectedFail(await nurse.put(`/api/nurse/check-ins/${blockedAppointment.appointmentId}/start`, {}),
+      'nurse cannot start second patient while doctor is busy');
     result = ok(await nurse.get('/api/nurse/drug-orders'), 'nurse drug orders');
     const pendingOrder = asArray(result.payload.orders)
       .find(item => item.status === PENDING_PICKUP && item.pickupStatus !== PICKED_UP);
@@ -509,14 +526,24 @@ try {
     ok(await nurse.get(`/api/nurse/drug-orders/${pendingOrder.orderId}`), 'nurse drug order detail');
     ok(await nurse.put(`/api/nurse/drug-orders/${pendingOrder.orderId}/pickup`, {}), 'nurse confirm pickup');
     result = ok(await nurse.get('/api/nurse/inpatients'), 'nurse inpatient list');
-    const inpatient = asArray(result.payload.inpatients)[0];
-    assert(inpatient && inpatient.admissionId, 'no inpatient for nurse');
+    const nurseAdmissions = asArray(result.payload.inpatients);
+    const inpatient = nurseAdmissions.find(item => item.status === ADMITTED || !item.dischargeDate);
+    assert(inpatient && inpatient.admissionId, 'no active inpatient for nurse');
     ok(await nurse.get(`/api/nurse/nursing-records?admissionId=${inpatient.admissionId}`), 'nurse nursing records query');
     ok(await nurse.post('/api/nurse/nursing-records', {
       admissionId: inpatient.admissionId,
       vitalSigns: 'T36.9 BP118/76',
       content: `REGTEST_NURSING_${suffix}`
     }), 'nurse create nursing record');
+    result = ok(await nurse.get(`/api/nurse/inpatients?status=${encodeURIComponent(DISCHARGED)}`), 'nurse discharged inpatient list');
+    const discharged = asArray(result.payload.inpatients)[0];
+    assert(discharged && discharged.admissionId && discharged.dischargeDate, 'no discharged inpatient for nurse');
+    ok(await nurse.get(`/api/nurse/nursing-records?admissionId=${discharged.admissionId}`), 'nurse discharged nursing records query');
+    expectedFail(await nurse.post('/api/nurse/nursing-records', {
+      admissionId: discharged.admissionId,
+      vitalSigns: 'T36.8 BP116/75',
+      content: `REGTEST_DISCHARGED_NURSING_${suffix}`
+    }), 'nurse cannot create nursing record after discharge');
     await nurse.post('/api/auth/logout', {});
   });
 
@@ -560,7 +587,9 @@ try {
     }), 'doctor create prescription');
     const recordId = result.payload.recordId;
     ok(await doctor.get('/api/doctor/prescriptions'), 'doctor prescription list');
-    ok(await doctor.get(`/api/doctor/prescriptions/${recordId}`), 'doctor prescription detail');
+    result = ok(await doctor.get(`/api/doctor/prescriptions/${recordId}`), 'doctor medical detail');
+    assert(result.payload && Array.isArray(result.payload.orders) && result.payload.orderDetails && Array.isArray(result.payload.nursingRecords),
+      'doctor medical detail missing related collections');
     ok(await doctor.put(`/api/doctor/appointments/${started.appointmentId}/complete`, {}), 'doctor complete appointment');
     expectedFail(await doctor.put(`/api/doctor/appointments/${started.appointmentId}/complete`, {}), 'duplicate complete rejected');
     ok(await doctor.get('/api/doctor/profile'), 'doctor profile read');
@@ -573,6 +602,12 @@ try {
     const inpatient = asArray(result.payload.inpatients)[0];
     assert(inpatient && inpatient.admissionId, 'no inpatient for doctor discharge');
     ok(await dischargeDoctor.put('/api/doctor/discharge', { admissionId: inpatient.admissionId }), 'doctor discharge');
+    result = ok(await dischargeDoctor.get('/api/doctor/prescriptions'), 'doctor medical list after discharge');
+    const dischargedRecord = asArray(result.payload.prescriptions).find(item => item.admissionId === inpatient.admissionId);
+    assert(dischargedRecord, 'doctor cannot see discharged inpatient medical record');
+    result = ok(await dischargeDoctor.get(`/api/doctor/prescriptions/${dischargedRecord.recordId}`), 'doctor discharged medical detail');
+    assert(result.payload?.admission?.dischargeDate, 'doctor discharged detail missing discharge date');
+    assert(Array.isArray(result.payload?.nursingRecords), 'doctor discharged detail missing nursing records');
     await dischargeDoctor.post('/api/auth/logout', {});
   });
 
@@ -614,6 +649,9 @@ try {
       patientId: tempOrderPatientId,
       pharmacyId: 1,
       departmentId: 1,
+      diagnosis: `REGTEST_ORDER_DIAG_${suffix}`,
+      advice: 'temporary outpatient medication advice',
+      medicationInstruction: 'take after meals, review if symptoms persist',
       drugItems: [{ drugId: 3, quantity: 1 }]
     }), 'doctor create drug order');
     const orderId = result.payload.orderId;

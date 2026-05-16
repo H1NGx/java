@@ -6,6 +6,7 @@ import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
 
@@ -17,6 +18,9 @@ public interface AdmissionNurseRelationMapper extends BaseMapper<AdmissionNurseR
 
     @Select("SELECT COUNT(1) FROM admission_nurse_relations WHERE admission_id = #{admissionId} AND nurse_id = #{nurseId}")
     int countByAdmissionAndNurse(@Param("admissionId") Long admissionId, @Param("nurseId") Long nurseId);
+
+    @Update("UPDATE admission_nurse_relations SET status = #{status} WHERE admission_id = #{admissionId}")
+    int updateStatusByAdmissionId(@Param("admissionId") Long admissionId, @Param("status") String status);
 
     @Delete("DELETE r FROM admission_nurse_relations r " +
             "JOIN admission_records ar ON ar.admission_id = r.admission_id " +

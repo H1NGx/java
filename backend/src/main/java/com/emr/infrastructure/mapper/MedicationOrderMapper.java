@@ -73,6 +73,18 @@ public interface MedicationOrderMapper extends BaseMapper<MedicationOrder> {
     MedicationOrder getOrderDetailById(@Param("orderId") Long orderId);
 
     @Select("SELECT mo.*, p.name AS patient_name, d.name AS doctor_name, " +
+            "dept.name AS department_name, ph.name AS pharmacy_name, ph.location AS pharmacy_location, " +
+            "n.name AS pickup_nurse_name " +
+            "FROM medication_orders mo " +
+            "LEFT JOIN patients p ON mo.patient_id = p.patient_id " +
+            "LEFT JOIN doctors d ON mo.doctor_id = d.doctor_id " +
+            "LEFT JOIN department dept ON mo.department_id = dept.department_id " +
+            "LEFT JOIN pharmacies ph ON mo.pharmacy_id = ph.pharmacy_id " +
+            "LEFT JOIN nurses n ON mo.pickup_nurse_id = n.nurse_id " +
+            "WHERE mo.medical_record_id = #{recordId} ORDER BY mo.order_date DESC")
+    List<MedicationOrder> getOrdersByMedicalRecordId(@Param("recordId") Long recordId);
+
+    @Select("SELECT mo.*, p.name AS patient_name, d.name AS doctor_name, " +
             "dept.name AS department_name, ph.name AS pharmacy_name, n.name AS pickup_nurse_name " +
             "FROM medication_orders mo " +
             "JOIN doctor_nurse_relations r ON r.doctor_id = mo.doctor_id AND r.nurse_id = #{nurseId} " +
