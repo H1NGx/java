@@ -10,6 +10,7 @@ const PICKED_UP = '\u5df2\u53d6\u836f';
 
 let pass = 0;
 let fail = 0;
+let mutationCount = 0;
 
 const created = {
   departments: [],
@@ -90,6 +91,9 @@ class Client {
     if (!response.ok) {
       throw new Error(`${method} ${path} HTTP ${response.status}: ${text.slice(0, 300)}`);
     }
+    if (method !== 'GET' && data && data.success === true) {
+      mutationCount += 1;
+    }
     return data;
   }
 
@@ -152,6 +156,19 @@ try {
   await step('public doctors by department read', async () => {
     const doctors = arrayOk(await new Client('public').get('/api/auth/doctors?departmentId=1'), 'doctor list', 1);
     assert(doctors.some(item => item.doctorId === 1), 'rich doctor not visible by department');
+  });
+
+  await step('doctor registration blocked', async () => {
+    expectedFail(await new Client('public').post('/api/auth/doctor/register', {
+      name: `REGTEST_BLOCKED_DOCTOR_${suffix}`,
+      departmentId: 1,
+      age: 34,
+      gender: MALE,
+      contact: `1370${suffix}`,
+      idCard: `110101198701${suffix.padStart(6, '0')}`,
+      password: '123456',
+      confirmPassword: '123456'
+    }), 'doctor register should be blocked');
   });
 
   await step('admin staff login', async () => {
@@ -524,5 +541,7 @@ try {
   await cleanupWithAdmin().catch(error => console.error(`cleanup warning: ${error.message}`));
 }
 
+assert(mutationCount >= 20, `expected at least 20 successful state-changing requests, got ${mutationCount}`);
 console.log(JSON.stringify({ pass, fail, suffix }, null, 2));
+console.log(JSON.stringify({ mutationCount }, null, 2));
 if (fail > 0) process.exit(1);
