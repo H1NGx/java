@@ -1,6 +1,6 @@
 .legacy-public-page {
   min-height: 100vh;
-  background: #f5f7fb;
+  background: #f6f8fc;
   color: #2d3748;
   font-family: "Segoe UI", "Microsoft YaHei", Tahoma, Geneva, Verdana, sans-serif;
 }
@@ -10,9 +10,10 @@
   top: 0;
   z-index: 1000;
   width: 100%;
-  padding: 15px 0;
-  background: linear-gradient(135deg, #72b1e4, #2c7be5);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  padding: 12px 0;
+  background: rgba(37, 99, 170, 0.94);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+  backdrop-filter: blur(10px);
 }
 
 .legacy-header-container {
@@ -38,7 +39,7 @@
 
 .legacy-logo span {
   color: #fff;
-  font-size: 21px;
+  font-size: 20px;
   font-weight: 700;
 }
 
@@ -118,20 +119,20 @@
 }
 
 .legacy-carousel {
-  height: 640px;
+  height: 620px;
   overflow: hidden;
 }
 
 .legacy-carousel img {
   display: block;
   width: 100%;
-  height: 640px;
+  height: 620px;
   object-fit: cover;
 }
 
 .legacy-announce {
   position: absolute;
-  top: 20%;
+  top: 18%;
   left: 50%;
   width: 600px;
   min-height: 335px;
@@ -204,7 +205,7 @@
 
 .legacy-role-select {
   position: absolute;
-  top: 23%;
+  top: 22%;
   left: 50%;
   display: flex;
   width: min(760px, calc(100% - 48px));
@@ -286,10 +287,10 @@
 
 .legacy-auth-main {
   display: flex;
-  min-height: calc(100vh - 250px);
+  min-height: calc(100vh - 210px);
   align-items: center;
   justify-content: center;
-  padding: 120px 20px 70px;
+  padding: 104px 20px 62px;
   background-size: cover;
   background-position: center;
 }
@@ -306,6 +307,12 @@
     url("/legacy/img/医生blur.jpg");
 }
 
+.legacy-auth-main.staff {
+  background-image:
+    linear-gradient(180deg, rgba(52, 104, 168, 0.68), rgba(35, 81, 136, 0.78)),
+    url("/legacy/img/医生blur.jpg");
+}
+
 .legacy-auth-main.admin {
   background-image:
     linear-gradient(180deg, rgba(26, 95, 180, 0.7), rgba(46, 68, 120, 0.78)),
@@ -314,12 +321,12 @@
 
 .legacy-auth-card {
   width: 450px;
-  padding: 40px;
+  padding: 34px 38px;
   border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 15px;
-  background: rgba(255, 255, 255, 0.95);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
-  backdrop-filter: blur(5px);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.18);
+  backdrop-filter: blur(8px);
 }
 
 .legacy-auth-card.register {
@@ -327,21 +334,21 @@
 }
 
 .legacy-auth-head {
-  margin-bottom: 30px;
+  margin-bottom: 24px;
   text-align: center;
 }
 
 .legacy-auth-head img {
-  width: 80px;
-  height: 80px;
-  margin-bottom: 18px;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 14px;
   object-fit: contain;
 }
 
 .legacy-auth-head h2 {
-  margin: 0 0 10px;
-  color: #2c7be5;
-  font-size: 29px;
+  margin: 0 0 8px;
+  color: #1d4f91;
+  font-size: 27px;
   font-weight: 600;
 }
 
@@ -372,7 +379,7 @@
 .legacy-auth-card .el-input__wrapper,
 .legacy-auth-card .el-select__wrapper {
   min-height: 45px;
-  border-radius: 8px;
+  border-radius: 6px;
   background: #fff;
 }
 
@@ -380,9 +387,9 @@
   width: 100%;
   min-height: 45px;
   border: 0;
-  border-radius: 8px;
-  background: linear-gradient(135deg, #72b1e4, #2c7be5);
-  box-shadow: 0 4px 15px rgba(44, 123, 229, 0.3);
+  border-radius: 6px;
+  background: #2563aa;
+  box-shadow: 0 8px 20px rgba(37, 99, 170, 0.26);
   color: #fff;
   font-size: 16px;
   font-weight: 500;
@@ -418,7 +425,7 @@
   display: grid;
   max-width: 1200px;
   margin: 0 auto;
-  padding: 40px 20px 10px;
+  padding: 32px 20px 10px;
   gap: 30px;
   grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
 }
