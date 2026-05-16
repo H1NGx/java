@@ -105,11 +105,11 @@ public class DoctorTreatmentController {
 
         MedicalRecord record = createMedicalRecord(patientId, doctorId, appointmentId, diagnosis,
                 treatmentPlan, prescriptionContent, admissionId);
-        record.setStatus(needAdmission ? "住院中" : "已完成");
-        record.setEndAt(needAdmission ? null : LocalDateTime.now());
+        record.setStatus(needAdmission ? "住院中" : "就诊中");
+        record.setEndAt(null);
         medicalRecordMapper.insert(record);
 
-        appointmentMapper.updateStatus(appointmentId, needAdmission ? "住院中" : "已完成");
+        appointmentMapper.updateStatus(appointmentId, needAdmission ? "住院中" : "就诊中");
 
         return ActionResult.ok("诊断提交成功", Map.of("recordId", record.getRecordId()));
     }

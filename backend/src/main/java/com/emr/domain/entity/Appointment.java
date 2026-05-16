@@ -81,6 +81,9 @@ public class Appointment {
     @TableField(exist = false)
     private String nurseName;
 
+    @TableField(exist = false)
+    private Boolean hasMedicalRecord;
+
     public void updateStatus(Long appointmentId, String status) {
         this.appointmentId = appointmentId;
         this.status = status;

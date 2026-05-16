@@ -32,13 +32,16 @@
                 <th class="t1">{{ appt.patientId }}</th>
                 <th class="t2">{{ appt.patientName || appt.patientId }}</th>
                 <th class="t4">{{ formatDate(appt.appointmentDate || appt.appointmentTime) }}</th>
-                <th class="t4">{{ statusLabel(appt) }}</th>
+                <th class="t4">
+                  <span class="status-badge" :class="statusClass(appt)">{{ statusLabel(appt) }}</span>
+                  <span v-if="recordHint(appt)" class="record-hint">{{ recordHint(appt) }}</span>
+                </th>
                 <th class="t4 action-col appointment-action-col">
                   <div class="table-actions appointment-actions">
                     <button
                       type="button"
                       class="button compact-action"
-                      :disabled="appt.status !== '住院中'"
+                      :disabled="!canDischarge(appt) || rowBusy(appt)"
                       @click="handleDischarge(appt)"
                     >
                       出院
@@ -46,15 +49,15 @@
                     <button
                       type="button"
                       class="button compact-action"
-                      :disabled="appt.status !== '就诊中'"
+                      :disabled="!canComplete(appt) || rowBusy(appt)"
                       @click="handleComplete(appt)"
                     >
-                      完成就诊
+                      {{ completingId === appt.appointmentId ? '完成中...' : '完成就诊' }}
                     </button>
                     <button
                       type="button"
                       class="button compact-action"
-                      :disabled="appt.status !== '就诊中'"
+                      :disabled="!canWritePrescription(appt) || rowBusy(appt)"
                       @click="openPrescriptionDialog(appt)"
                     >
                       写处方
@@ -62,11 +65,12 @@
                     <button
                       type="button"
                       class="button compact-action wide-action"
-                      :disabled="!['就诊中', '已完成', '住院中'].includes(appt.status)"
+                      :disabled="!canCreateDrugOrder(appt) || rowBusy(appt)"
                       @click="openOrderDialog(appt)"
                     >
                       创建药品订单
                     </button>
+                    <span class="action-hint">{{ actionHint(appt) }}</span>
                   </div>
                 </th>
               </tr>
@@ -185,6 +189,7 @@ const notice = ref({ type: '', text: '' })
 
 const prescriptionVisible = ref(false)
 const submittingPrescription = ref(false)
+const completingId = ref(null)
 const currentAppointment = ref({})
 const prescriptionForm = ref({
   diagnosis: '',
@@ -218,6 +223,39 @@ const formatCurrency = (value) => {
 const statusLabel = (appt) => {
   if (appt.status === '住院中' && appt.wardId) return `住院中（病房 ${appt.wardId}）`
   return appt.status || '待就诊'
+}
+
+const statusClass = (appt) => {
+  if (appt.status === '已完成' || appt.status === '已出院') return 'finished'
+  if (appt.status === '住院中') return 'admitted'
+  if (appt.status === '就诊中') return appt.hasMedicalRecord ? 'ready' : 'active'
+  if (appt.status === '已签到') return 'checked'
+  return 'pending'
+}
+
+const recordHint = (appt) => {
+  if (appt.status === '就诊中' && appt.hasMedicalRecord) return '已写诊疗记录'
+  if (appt.status === '就诊中') return '待写诊疗记录'
+  if (appt.status === '已完成') return '本次就诊已关闭'
+  return ''
+}
+
+const rowBusy = (appt) => completingId.value === appt.appointmentId
+
+const canDischarge = (appt) => appt.status === '住院中'
+const canWritePrescription = (appt) => appt.status === '就诊中' && !appt.hasMedicalRecord
+const canComplete = (appt) => appt.status === '就诊中' && appt.hasMedicalRecord
+const canCreateDrugOrder = (appt) => ['就诊中', '已完成', '住院中'].includes(appt.status) && appt.hasMedicalRecord
+
+const actionHint = (appt) => {
+  if (appt.status === '待就诊') return '等待护士签到'
+  if (appt.status === '已签到') return '等待护士开始就诊'
+  if (appt.status === '就诊中' && !appt.hasMedicalRecord) return '先写处方/诊疗记录'
+  if (appt.status === '就诊中') return '可完成本次就诊'
+  if (appt.status === '住院中') return '住院患者可出院或开药'
+  if (appt.status === '已完成') return '已完成，不能重复操作'
+  if (appt.status === '已出院') return '已出院'
+  return '不可操作'
 }
 
 const loadAppointments = async () => {
@@ -260,12 +298,18 @@ const handleDischarge = async (appt) => {
 }
 
 const handleComplete = async (appt) => {
-  const res = await doctorApi.completeConsultation(appt.appointmentId)
-  if (res?.success) {
-    showNotice('success', res.message || '就诊已完成')
-    await loadAppointments()
-  } else {
-    showNotice('error', res?.message || '完成就诊失败')
+  if (!canComplete(appt) || rowBusy(appt)) return
+  completingId.value = appt.appointmentId
+  try {
+    const res = await doctorApi.completeConsultation(appt.appointmentId)
+    if (res?.success) {
+      showNotice('success', res.message || '就诊已完成')
+      await loadAppointments()
+    } else {
+      showNotice('error', res?.message || '完成就诊失败')
+    }
+  } finally {
+    completingId.value = null
   }
 }
 

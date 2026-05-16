@@ -22,7 +22,8 @@ public interface AppointmentMapper extends BaseMapper<Appointment> {
 
     @Select("SELECT a.*, p.name AS patient_name, p.gender AS patient_gender, " +
             "p.age AS patient_age, p.contact AS patient_contact, dept.name AS department_name, " +
-            "dept.location AS department_location, ar.ward_id AS ward_id " +
+            "dept.location AS department_location, ar.ward_id AS ward_id, " +
+            "EXISTS(SELECT 1 FROM medical_records mr WHERE mr.appointment_id = a.appointment_id) AS has_medical_record " +
             "FROM appointments a " +
             "LEFT JOIN patients p ON a.patient_id = p.patient_id " +
             "LEFT JOIN department dept ON a.department_id = dept.department_id " +
@@ -36,7 +37,8 @@ public interface AppointmentMapper extends BaseMapper<Appointment> {
 
     @Select("SELECT a.*, p.name AS patient_name, p.gender AS patient_gender, " +
             "p.age AS patient_age, p.contact AS patient_contact, dept.name AS department_name, " +
-            "dept.location AS department_location, ar.ward_id AS ward_id " +
+            "dept.location AS department_location, ar.ward_id AS ward_id, " +
+            "EXISTS(SELECT 1 FROM medical_records mr WHERE mr.appointment_id = a.appointment_id) AS has_medical_record " +
             "FROM appointments a " +
             "LEFT JOIN patients p ON a.patient_id = p.patient_id " +
             "LEFT JOIN department dept ON a.department_id = dept.department_id " +

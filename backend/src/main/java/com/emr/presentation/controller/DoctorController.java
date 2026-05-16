@@ -140,21 +140,15 @@ public class DoctorController {
         Appointment appointment = appointmentMapper.selectById(id);
         if (appointment == null) return ActionResult.fail("预约不存在");
         if (!Objects.equals(appointment.getDoctorId(), doctorId)) return ActionResult.fail("无权操作该预约");
+        if ("已完成".equals(appointment.getStatus())) return ActionResult.fail("该预约已完成，不能重复完成就诊");
         if (!"就诊中".equals(appointment.getStatus())) return ActionResult.fail("只有就诊中的预约可以完成就诊");
-        if (medicalRecordMapper.getRecordByAppointmentId(id) == null) {
-            MedicalRecord record = treatmentController.createMedicalRecord(
-                    appointment.getPatientId(),
-                    doctorId,
-                    id,
-                    "常规就诊完成",
-                    "按医嘱随访",
-                    "无处方",
-                    null
-            );
-            record.setStatus("已完成");
-            record.setEndAt(LocalDateTime.now());
-            medicalRecordMapper.insert(record);
+        MedicalRecord record = medicalRecordMapper.getRecordByAppointmentId(id);
+        if (record == null) {
+            return ActionResult.fail("请先写处方或诊疗记录，再完成就诊");
         }
+        record.setStatus("已完成");
+        record.setEndAt(LocalDateTime.now());
+        medicalRecordMapper.updateById(record);
         appointmentMapper.updateStatus(id, "已完成");
         return ActionResult.ok("就诊已完成");
     }
