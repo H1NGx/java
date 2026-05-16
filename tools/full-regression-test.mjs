@@ -52,12 +52,18 @@ function arrayOk(result, context, min = 1) {
 }
 
 function nurseQueueRank(status) {
-  if (status === CHECKED_IN) return 1;
-  if (status === IN_CONSULTATION) return 2;
+  if (status === IN_CONSULTATION) return 1;
+  if (status === CHECKED_IN) return 2;
+  if (status === PENDING_VISIT) return 3;
+  return 4;
+}
+
+function doctorScheduleRank(status) {
+  if (status === IN_CONSULTATION) return 1;
+  if (status === CHECKED_IN) return 2;
   if (status === ADMITTED) return 3;
-  if (status === COMPLETED || status === DISCHARGED) return 4;
-  if (status === PENDING_VISIT) return 5;
-  return 6;
+  if (status === PENDING_VISIT) return 4;
+  return 5;
 }
 
 async function step(name, fn) {
@@ -484,6 +490,8 @@ try {
     ok(await nurse.put('/api/nurse/profile', { newContact: `1367${suffix}` }), 'nurse profile update');
     result = ok(await nurse.get('/api/nurse/check-ins/today?date=2026-05-16'), 'nurse selected-date queue');
     const queueRows = asArray(result.payload.appointments);
+    assert(queueRows.every(item => [IN_CONSULTATION, CHECKED_IN, PENDING_VISIT].includes(item.status)),
+      'nurse check-in queue contains non-queue statuses');
     for (let i = 1; i < queueRows.length; i += 1) {
       const previousRank = nurseQueueRank(queueRows[i - 1].status);
       const currentRank = nurseQueueRank(queueRows[i].status);
@@ -559,6 +567,10 @@ try {
       'doctor default appointment list contains non-today appointments');
     assert(defaultAppointments.every(item => !CLOSED_APPOINTMENT_STATUSES.has(item.status)),
       'doctor default appointment list contains closed appointments');
+    for (let i = 1; i < defaultAppointments.length; i += 1) {
+      assert(doctorScheduleRank(defaultAppointments[i - 1].status) <= doctorScheduleRank(defaultAppointments[i].status),
+        'doctor default appointment list is not sorted by medical schedule status');
+    }
     result = ok(await doctorOne.get('/api/doctor/appointments?date=2026-05-01'), 'doctor past appointments filtered');
     assert(asArray(result.payload.appointments).every(item => !CLOSED_APPOINTMENT_STATUSES.has(item.status)),
       'doctor appointment list contains completed or discharged appointments');

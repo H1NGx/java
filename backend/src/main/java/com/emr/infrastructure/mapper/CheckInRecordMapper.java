@@ -39,15 +39,13 @@ public interface CheckInRecordMapper extends BaseMapper<CheckInRecord> {
             "LEFT JOIN department dept ON a.department_id = dept.department_id " +
             "LEFT JOIN check_in_records c ON c.appointment_id = a.appointment_id " +
             "LEFT JOIN nurses n ON c.nurse_id = n.nurse_id " +
-            "WHERE DATE(a.appointment_date) = #{date} AND a.status <> '已取消' " +
+            "WHERE DATE(a.appointment_date) = #{date} " +
+            "AND a.status IN ('就诊中', '已签到', '待就诊') " +
             "ORDER BY CASE a.status " +
-            "WHEN '已签到' THEN 1 " +
-            "WHEN '就诊中' THEN 2 " +
-            "WHEN '住院中' THEN 3 " +
-            "WHEN '已完成' THEN 4 " +
-            "WHEN '已出院' THEN 4 " +
-            "WHEN '待就诊' THEN 5 " +
-            "ELSE 6 END, " +
+            "WHEN '就诊中' THEN 1 " +
+            "WHEN '已签到' THEN 2 " +
+            "WHEN '待就诊' THEN 3 " +
+            "ELSE 4 END, " +
             "CASE WHEN c.check_in_time IS NULL THEN 1 ELSE 0 END, c.check_in_time, c.sequence_no, a.appointment_date")
     List<Appointment> getTodayQueueByNurseId(@Param("nurseId") Long nurseId, @Param("date") LocalDate date);
 

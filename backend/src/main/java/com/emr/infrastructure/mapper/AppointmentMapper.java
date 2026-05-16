@@ -32,7 +32,12 @@ public interface AppointmentMapper extends BaseMapper<Appointment> {
             "WHERE a.doctor_id = #{doctorId} " +
             "AND (#{date} IS NULL OR DATE(a.appointment_date) = #{date}) " +
             "AND a.status NOT IN ('已取消', '已完成', '已出院') " +
-            "ORDER BY a.appointment_date")
+            "ORDER BY CASE a.status " +
+            "WHEN '就诊中' THEN 1 " +
+            "WHEN '已签到' THEN 2 " +
+            "WHEN '住院中' THEN 3 " +
+            "WHEN '待就诊' THEN 4 " +
+            "ELSE 5 END, a.appointment_date")
     List<Appointment> getAppointmentByDoctorIdAndDate(@Param("doctorId") Long doctorId,
                                                         @Param("date") String date);
 
@@ -45,7 +50,12 @@ public interface AppointmentMapper extends BaseMapper<Appointment> {
             "LEFT JOIN department dept ON a.department_id = dept.department_id " +
             "LEFT JOIN admission_records ar ON ar.appointment_id = a.appointment_id AND ar.discharge_date IS NULL " +
             "WHERE a.doctor_id = #{doctorId} AND a.status NOT IN ('已取消', '已完成', '已出院') " +
-            "ORDER BY a.appointment_date DESC")
+            "ORDER BY CASE a.status " +
+            "WHEN '就诊中' THEN 1 " +
+            "WHEN '已签到' THEN 2 " +
+            "WHEN '住院中' THEN 3 " +
+            "WHEN '待就诊' THEN 4 " +
+            "ELSE 5 END, a.appointment_date")
     List<Appointment> getAppointmentByDoctorId(@Param("doctorId") Long doctorId);
 
     @Select("SELECT COUNT(1) FROM appointments " +
