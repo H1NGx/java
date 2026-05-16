@@ -60,6 +60,12 @@ const routes = [
     component: () => import('../views/nurse/NurseInpatientCarePage.vue'),
     meta: { requiresAuth: true, role: 'nurse' }
   },
+  {
+    path: '/nurse/profile',
+    name: 'NursePersonalInfoPage',
+    component: () => import('../views/nurse/NursePersonalInfoPage.vue'),
+    meta: { requiresAuth: true, role: 'nurse' }
+  },
   // 患者端
   {
     path: '/patient/appointments',

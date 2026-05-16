@@ -1,14 +1,6 @@
 <template>
   <LegacyPatientLayout active="records">
     <div id="prescription">
-      <div class="search">
-        <form class="ap" id="dateForm" @submit.prevent="loadRecords">
-          <span>医疗记录日期筛选</span>
-          <input v-model="filterDate" type="date" name="date" class="da">
-          <input type="submit" value="确定" class="de">
-        </form>
-      </div>
-
       <div class="content">
         <div class="table-scroll">
           <table class="table">
@@ -80,12 +72,11 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
 import LegacyPatientLayout from '../../components/LegacyPatientLayout.vue'
 import * as patientApi from '../../api/patient'
+import { showFeedback } from '../../utils/feedback'
 
 const records = ref([])
-const filterDate = ref('')
 const loading = ref(false)
 const pagination = reactive({
   currentPage: 1,
@@ -129,12 +120,12 @@ const pagedRecords = computed(() => {
 const loadRecords = async () => {
   loading.value = true
   try {
-    const res = await patientApi.getPatientMedicalRecords(filterDate.value || undefined)
+    const res = await patientApi.getPatientMedicalRecords()
     if (res?.success) {
       records.value = res.payload?.records || []
       pagination.currentPage = 1
     } else {
-      ElMessage.error(res?.message || '加载医疗记录失败')
+      showFeedback('error', res?.message || '加载医疗记录失败')
     }
   } finally {
     loading.value = false
@@ -152,7 +143,7 @@ const showPrescription = async (recordId) => {
       currentRecord.value = res.payload?.record || res.payload || null
       medications.value = res.payload?.medications || []
     } else {
-      ElMessage.error(res?.message || '加载处方详情失败')
+      showFeedback('error', res?.message || '加载处方详情失败')
     }
   } finally {
     detailLoading.value = false

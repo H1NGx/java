@@ -4,7 +4,11 @@ const suffix = String(Date.now()).slice(-6);
 const MALE = '\u7537';
 const FEMALE = '\u5973';
 const PENDING_VISIT = '\u5f85\u5c31\u8bca';
+const CHECKED_IN = '\u5df2\u7b7e\u5230';
 const IN_CONSULTATION = '\u5c31\u8bca\u4e2d';
+const ADMITTED = '\u4f4f\u9662\u4e2d';
+const COMPLETED = '\u5df2\u5b8c\u6210';
+const DISCHARGED = '\u5df2\u51fa\u9662';
 const PENDING_PICKUP = '\u5f85\u53d6\u836f';
 const PICKED_UP = '\u5df2\u53d6\u836f';
 const CLOSED_APPOINTMENT_STATUSES = new Set(['\u5df2\u5b8c\u6210', '\u5df2\u51fa\u9662', '\u5df2\u53d6\u6d88']);
@@ -45,6 +49,15 @@ function arrayOk(result, context, min = 1) {
   assert(Array.isArray(result) && result.length >= min,
     `${context}: expected array length >= ${min}, got ${JSON.stringify(result)}`);
   return result;
+}
+
+function nurseQueueRank(status) {
+  if (status === CHECKED_IN) return 1;
+  if (status === IN_CONSULTATION) return 2;
+  if (status === ADMITTED) return 3;
+  if (status === COMPLETED || status === DISCHARGED) return 4;
+  if (status === PENDING_VISIT) return 5;
+  return 6;
 }
 
 async function step(name, fn) {
@@ -263,6 +276,19 @@ try {
     result = ok(await admin.get(`/api/admin/doctors?q=${suffix}`), 'query doctor');
     const doctor = asArray(result.payload.doctors).find(item => item.doctorId === adminDoctorId);
     assert(doctor && asArray(doctor.nurseIds).includes(adminNurseId), 'doctor nurse assignment missing');
+    result = ok(await admin.get(`/api/admin/nurses?q=${suffix}`), 'query nurse doctor assignment');
+    const assignedNurse = asArray(result.payload.nurses).find(item => item.nurseId === adminNurseId);
+    assert(assignedNurse && asArray(assignedNurse.doctorIds).includes(adminDoctorId),
+      'nurse doctor assignment missing');
+    ok(await admin.put(`/api/admin/nurses/${adminNurseId}`, {
+      departmentId: 1,
+      name: `REGTEST_NURSE_${suffix}_UPD`,
+      age: 29,
+      gender: FEMALE,
+      contact: `1888${suffix}`,
+      idCard: `510101199901${suffix.padStart(6, '0')}`,
+      doctorIds: [adminDoctorId]
+    }), 'update nurse doctor assignment');
     ok(await admin.put(`/api/admin/doctors/${adminDoctorId}`, {
       departmentId: 1,
       name: `REGTEST_DOCTOR_${suffix}_UPD`,
@@ -442,13 +468,21 @@ try {
   await step('patient self check-in, nurse start/pickup/inpatient nursing', async () => {
     const nurse = new Client('rich-nurse');
     ok(await nurse.post('/api/auth/staff/login', { username: 'nur000001', password: '123456' }), 'nurse login');
-    let result = ok(await nurse.get('/api/nurse/check-ins/today'), 'nurse today queue');
-    const signedBefore = asArray(result.payload.appointments).filter(item => item.checkInTime);
-    for (let i = 1; i < signedBefore.length; i += 1) {
-      assert(String(signedBefore[i - 1].checkInTime) <= String(signedBefore[i].checkInTime),
-        'nurse queue is not sorted by check-in time');
+    let result = ok(await nurse.get('/api/nurse/profile'), 'nurse profile read');
+    assert(result.payload?.nurse?.doctorNames, 'nurse profile missing responsible doctors');
+    ok(await nurse.put('/api/nurse/profile', { newContact: `1367${suffix}` }), 'nurse profile update');
+    result = ok(await nurse.get('/api/nurse/check-ins/today?date=2026-05-16'), 'nurse selected-date queue');
+    const queueRows = asArray(result.payload.appointments);
+    for (let i = 1; i < queueRows.length; i += 1) {
+      const previousRank = nurseQueueRank(queueRows[i - 1].status);
+      const currentRank = nurseQueueRank(queueRows[i].status);
+      assert(previousRank <= currentRank, 'nurse queue is not sorted by business status');
+      if (previousRank === currentRank && queueRows[i - 1].checkInTime && queueRows[i].checkInTime) {
+        assert(String(queueRows[i - 1].checkInTime) <= String(queueRows[i].checkInTime),
+          'nurse queue same-status rows are not sorted by check-in time');
+      }
     }
-    const pendingAppointment = asArray(result.payload.appointments).find(item => item.status === PENDING_VISIT);
+    const pendingAppointment = queueRows.find(item => item.status === PENDING_VISIT);
     assert(pendingAppointment, 'no pending appointment for patient check-in');
     expectedFail(await nurse.post(`/api/nurse/check-ins/${pendingAppointment.appointmentId}`, {}), 'nurse cannot check in for patient');
     const checkInPatient = new Client('check-in-patient');
@@ -478,7 +512,9 @@ try {
   await step('doctor appointments/prescription/complete/discharge/profile', async () => {
     const doctorOne = new Client('doctor-one');
     ok(await doctorOne.post('/api/auth/staff/login', { username: 'dc000001', password: '123456' }), 'doctor one login');
-    let result = ok(await doctorOne.get('/api/doctor/appointments'), 'doctor default appointments');
+    let result = ok(await doctorOne.get('/api/doctor/profile'), 'doctor profile includes responsible nurse');
+    assert(result.payload?.doctor?.nurseNames, 'doctor profile missing responsible nurse');
+    result = ok(await doctorOne.get('/api/doctor/appointments'), 'doctor default appointments');
     const defaultAppointments = asArray(result.payload.appointments);
     assert(defaultAppointments.length >= 1, 'doctor default appointment list empty');
     assert(defaultAppointments.every(item => String(item.appointmentDate).startsWith('2026-05-16')),

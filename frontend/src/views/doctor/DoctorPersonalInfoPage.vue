@@ -1,9 +1,5 @@
 <template>
   <LegacyDoctorLayout active="profile">
-    <div v-if="notice.text" class="flash-messages">
-      <div class="flash-message" :class="notice.type">{{ notice.text }}</div>
-    </div>
-
     <div id="info">
       <div v-if="doctor" class="d_information">
         <p>账号:{{ doctor.account || doctor.username || doctor.doctorId }}</p>
@@ -11,6 +7,7 @@
         <p>性别:{{ doctor.gender }}</p>
         <p>年龄:{{ doctor.age }}</p>
         <p>所属科室:{{ doctor.departmentName || doctor.department }}</p>
+        <p>负责护士:{{ responsibleNurses }}</p>
         <p>身份证号码:{{ maskedIdCard }}</p>
         <p>联系方式:{{ doctor.contact }}</p>
 
@@ -39,12 +36,12 @@ import { useRouter } from 'vue-router'
 import LegacyDoctorLayout from '../../components/LegacyDoctorLayout.vue'
 import { logout } from '../../api/auth'
 import * as doctorApi from '../../api/doctor'
+import { showFeedback } from '../../utils/feedback'
 
 const router = useRouter()
 const doctor = ref(null)
 const contactForm = ref({ newContact: '' })
 const passwordForm = ref({ oldPassword: '', newPassword: '' })
-const notice = ref({ type: '', text: '' })
 
 const maskedIdCard = computed(() => {
   const id = doctor.value?.idCard || ''
@@ -53,8 +50,10 @@ const maskedIdCard = computed(() => {
   return `${id.slice(0, 4)}${'*'.repeat(id.length - 8)}${id.slice(-4)}`
 })
 
+const responsibleNurses = computed(() => doctor.value?.nurseNames || '暂无负责护士')
+
 const showNotice = (type, text) => {
-  notice.value = { type, text }
+  showFeedback(type, text)
 }
 
 const loadProfile = async () => {

@@ -106,9 +106,9 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
 import LegacyPatientLayout from '../../components/LegacyPatientLayout.vue'
 import * as patientApi from '../../api/patient'
+import { showFeedback } from '../../utils/feedback'
 
 const doctorNameFilter = ref('')
 const orders = ref([])
@@ -142,13 +142,14 @@ const pagedOrders = computed(() => {
 const loadOrders = async () => {
   loading.value = true
   try {
-    const params = doctorNameFilter.value ? { doctorName: doctorNameFilter.value } : {}
+    const params = {}
+    if (doctorNameFilter.value) params.doctorName = doctorNameFilter.value
     const res = await patientApi.getPatientDrugOrders(params)
     if (res?.success) {
       orders.value = res.payload?.orders || []
       pagination.currentPage = 1
     } else {
-      ElMessage.error(res?.message || '加载药品订单失败')
+      showFeedback('error', res?.message || '加载药品订单失败')
     }
   } finally {
     loading.value = false
@@ -166,7 +167,7 @@ const showOrderDetail = async (orderId) => {
       currentOrder.value = res.payload?.order || null
       details.value = res.payload?.details || []
     } else {
-      ElMessage.error(res?.message || '加载订单详情失败')
+      showFeedback('error', res?.message || '加载订单详情失败')
     }
   } finally {
     detailLoading.value = false

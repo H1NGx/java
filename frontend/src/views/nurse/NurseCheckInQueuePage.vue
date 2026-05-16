@@ -3,10 +3,18 @@
     <section class="nurse-panel">
       <div class="nurse-panel-header">
         <div>
-          <h3>今日签到队列</h3>
-          <p>患者自助签到后，护士按状态和号序安排就诊</p>
+          <h3>{{ queueTitle }}</h3>
+          <p>患者自助签到后，护士按处理状态和签到时间安排就诊</p>
         </div>
-        <el-button :loading="loading" type="primary" @click="loadQueue">刷新</el-button>
+        <div class="nurse-date-filter">
+          <el-date-picker
+            v-model="queueDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            :clearable="false"
+          />
+          <el-button :loading="loading" type="primary" @click="loadQueue">查询</el-button>
+        </div>
       </div>
 
       <el-table
@@ -14,7 +22,7 @@
         :data="pagedQueue"
         border
         stripe
-        empty-text="今日暂无待处理预约"
+        :empty-text="`${queueTitle}暂无待处理预约`"
         class="nurse-table"
       >
         <el-table-column prop="sequenceNo" label="号序" width="90">
@@ -66,16 +74,29 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import LegacyNurseLayout from '../../components/LegacyNurseLayout.vue'
 import * as nurseApi from '../../api/nurse'
+import { showFeedback } from '../../utils/feedback'
 
 const queue = ref([])
 const loading = ref(false)
+const toDateInputValue = (date) => {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+const todayDate = toDateInputValue(new Date())
+const queueDate = ref(todayDate)
 const pagination = reactive({
   currentPage: 1,
   pageSize: 10
+})
+
+const queueTitle = computed(() => {
+  const [, month, day] = queueDate.value.split('-')
+  return `${Number(month)}.${Number(day)}日签到情况`
 })
 
 const pagedQueue = computed(() => {
@@ -102,9 +123,8 @@ const statusLabel = (status) => {
   return status === '待就诊' ? '未签到' : (status || '未签到')
 }
 
-const isExpired = (value) => {
-  if (!value) return false
-  return new Date(String(value).replace(' ', 'T')).getTime() < Date.now()
+const isExpired = () => {
+  return queueDate.value < todayDate
 }
 
 const queueAction = (row) => {
@@ -112,7 +132,7 @@ const queueAction = (row) => {
     return { label: '开始就诊', type: 'success', plain: false, disabled: false }
   }
   if (row.status === '待就诊') {
-    return isExpired(row.appointmentDate)
+    return isExpired()
       ? { label: '预约过期', type: 'info', plain: true, disabled: true }
       : { label: '未签到', type: 'warning', plain: true, disabled: true }
   }
@@ -134,12 +154,12 @@ const queueAction = (row) => {
 const loadQueue = async () => {
   loading.value = true
   try {
-    const res = await nurseApi.getTodayCheckIns()
+    const res = await nurseApi.getTodayCheckIns(queueDate.value)
     if (res?.success) {
       queue.value = res.payload?.appointments || []
       pagination.currentPage = 1
     } else {
-      ElMessage.error(res?.message || '加载签到队列失败')
+      showFeedback('error', res?.message || '加载签到队列失败')
     }
   } finally {
     loading.value = false
@@ -150,12 +170,14 @@ const handleStart = async (row) => {
   if (queueAction(row).disabled) return
   const res = await nurseApi.startConsultation(row.appointmentId)
   if (res?.success) {
-    ElMessage.success(res.message || '已开始就诊')
+    showFeedback('success', res.message || '已开始就诊')
     await loadQueue()
   } else {
-    ElMessage.error(res?.message || '开始就诊失败')
+    showFeedback('error', res?.message || '开始就诊失败')
   }
 }
 
 onMounted(loadQueue)
+
+watch(queueDate, loadQueue)
 </script>

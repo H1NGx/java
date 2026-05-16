@@ -129,8 +129,9 @@ public class PatientAppointmentController {
         if (!"待就诊".equals(appointment.getStatus())) {
             return ActionResult.fail("只有待就诊预约可以取消");
         }
-        if (appointment.getAppointmentDate() != null && appointment.getAppointmentDate().isBefore(LocalDateTime.now())) {
-            return ActionResult.fail("已到或已过就诊时间，不能取消预约");
+        if (appointment.getAppointmentDate() != null
+                && appointment.getAppointmentDate().toLocalDate().isBefore(LocalDate.now())) {
+            return ActionResult.fail("已过就诊日期，不能取消预约");
         }
 
         updateStatus(appointmentId, "已取消");

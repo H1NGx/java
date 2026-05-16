@@ -1,9 +1,5 @@
 <template>
   <LegacyDoctorLayout active="treatment">
-    <div v-if="notice.text" class="flash-messages">
-      <div class="flash-message" :class="notice.type">{{ notice.text }}</div>
-    </div>
-
     <div id="appoint">
       <div class="search">
         <form class="ap" @submit.prevent="loadAppointments">
@@ -187,8 +183,10 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { ElMessageBox } from 'element-plus'
 import LegacyDoctorLayout from '../../components/LegacyDoctorLayout.vue'
 import * as doctorApi from '../../api/doctor'
+import { showFeedback } from '../../utils/feedback'
 
 const toDateInputValue = (date) => {
   const year = date.getFullYear()
@@ -207,7 +205,6 @@ const pagination = reactive({
 const wards = ref([])
 const drugs = ref([])
 const pharmacies = ref([])
-const notice = ref({ type: '', text: '' })
 
 const prescriptionVisible = ref(false)
 const submittingPrescription = ref(false)
@@ -229,7 +226,7 @@ const orderForm = ref({
 })
 
 const showNotice = (type, text) => {
-  notice.value = { type, text }
+  showFeedback(type, text)
 }
 
 const pagedAppointments = computed(() => {
@@ -318,7 +315,15 @@ const loadAuxiliaryData = async () => {
 }
 
 const handleDischarge = async (appt) => {
-  if (!window.confirm(`确认将病人「${appt.patientName || appt.patientId}」办理出院？`)) return
+  try {
+    await ElMessageBox.confirm(`确认将病人「${appt.patientName || appt.patientId}」办理出院？`, '出院确认', {
+      type: 'warning',
+      confirmButtonText: '确认出院',
+      cancelButtonText: '取消'
+    })
+  } catch {
+    return
+  }
   const res = await doctorApi.discharge({
     patientId: appt.patientId,
     appointmentId: appt.appointmentId

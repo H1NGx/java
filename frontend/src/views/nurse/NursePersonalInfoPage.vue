@@ -1,0 +1,104 @@
+<template>
+  <LegacyNurseLayout active="profile">
+    <div id="info">
+      <div v-if="nurse" class="d_information">
+        <p>账号:{{ nurse.account || nurse.username || nurse.nurseId }}</p>
+        <p>姓名:{{ nurse.name }}</p>
+        <p>性别:{{ nurse.gender }}</p>
+        <p>年龄:{{ nurse.age }}</p>
+        <p>所属科室:{{ nurse.departmentName || nurse.department }}</p>
+        <p>负责医生:{{ responsibleDoctors }}</p>
+        <p>身份证号码:{{ maskedIdCard }}</p>
+        <p>联系方式:{{ nurse.contact }}</p>
+
+        <form class="profile-form" @submit.prevent="updateContact">
+          <input v-model.trim="contactForm.newContact" type="text" placeholder="新的联系方式" name="new_contact" class="frame">
+          <input type="submit" value="提交更改" class="button">
+        </form>
+
+        <form class="profile-form" @submit.prevent="updatePassword">
+          <input v-model="passwordForm.oldPassword" type="password" placeholder="原密码" name="old_password" class="frame">
+          <input v-model="passwordForm.newPassword" type="password" placeholder="新的密码" name="password" class="frame">
+          <input type="submit" value="提交更改" class="button">
+          <input type="button" value="登出" class="button" @click="handleLogout">
+        </form>
+      </div>
+      <div v-else class="d_information">
+        <p>加载中...</p>
+      </div>
+    </div>
+  </LegacyNurseLayout>
+</template>
+
+<script setup>
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import LegacyNurseLayout from '../../components/LegacyNurseLayout.vue'
+import { logout } from '../../api/auth'
+import * as nurseApi from '../../api/nurse'
+import { showFeedback } from '../../utils/feedback'
+
+const router = useRouter()
+const nurse = ref(null)
+const contactForm = ref({ newContact: '' })
+const passwordForm = ref({ oldPassword: '', newPassword: '' })
+
+const maskedIdCard = computed(() => {
+  const id = nurse.value?.idCard || ''
+  if (!id) return ''
+  if (id.length <= 8) return id
+  return `${id.slice(0, 4)}${'*'.repeat(id.length - 8)}${id.slice(-4)}`
+})
+
+const responsibleDoctors = computed(() => nurse.value?.doctorNames || '暂无负责医生')
+
+const showNotice = (type, text) => {
+  showFeedback(type, text)
+}
+
+const loadProfile = async () => {
+  const res = await nurseApi.getNurseProfile()
+  if (res?.success) {
+    nurse.value = res.payload?.nurse || null
+  } else {
+    showNotice('error', res?.message || '加载个人信息失败')
+  }
+}
+
+const updateContact = async () => {
+  if (!contactForm.value.newContact) {
+    showNotice('error', '请输入新的联系方式')
+    return
+  }
+  const res = await nurseApi.updateNurseProfile({ newContact: contactForm.value.newContact })
+  if (res?.success) {
+    showNotice('success', res.message || '联系方式修改成功')
+    contactForm.value.newContact = ''
+    await loadProfile()
+  } else {
+    showNotice('error', res?.message || '联系方式修改失败')
+  }
+}
+
+const updatePassword = async () => {
+  if (!passwordForm.value.oldPassword || !passwordForm.value.newPassword) {
+    showNotice('error', '请输入原密码和新密码')
+    return
+  }
+  const res = await nurseApi.updateNurseProfile({ ...passwordForm.value })
+  if (res?.success) {
+    showNotice('success', res.message || '密码修改成功')
+    passwordForm.value = { oldPassword: '', newPassword: '' }
+  } else {
+    showNotice('error', res?.message || '密码修改失败')
+  }
+}
+
+const handleLogout = async () => {
+  await logout()
+  sessionStorage.clear()
+  router.push('/')
+}
+
+onMounted(loadProfile)
+</script>

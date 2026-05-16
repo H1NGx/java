@@ -5,7 +5,10 @@
         <form class="ap" @submit.prevent="loadPrescriptions">
           <span>患者姓名筛选</span>
           <input v-model.trim="patientName" type="text" name="pname" class="da">
+          <span>开具日期筛选</span>
+          <input v-model="filterDate" type="date" name="record_date" class="da">
           <input type="submit" value="确定" class="de">
+          <button class="filter-clear-btn" type="button" @click="clearFilters">全部</button>
         </form>
       </div>
 
@@ -103,8 +106,10 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import LegacyDoctorLayout from '../../components/LegacyDoctorLayout.vue'
 import * as doctorApi from '../../api/doctor'
+import { showFeedback } from '../../utils/feedback'
 
 const patientName = ref('')
+const filterDate = ref('')
 const prescriptions = ref([])
 const loading = ref(false)
 const pagination = reactive({
@@ -134,8 +139,16 @@ const pagedPrescriptions = computed(() => {
 const loadPrescriptions = async () => {
   loading.value = true
   try {
-    const res = await doctorApi.getDoctorPrescriptions(patientName.value || undefined)
-    prescriptions.value = res?.success ? (res.payload?.prescriptions || []) : []
+    const params = {}
+    if (patientName.value) params.patientName = patientName.value
+    if (filterDate.value) params.date = filterDate.value
+    const res = await doctorApi.getDoctorPrescriptions(params)
+    if (res?.success) {
+      prescriptions.value = res.payload?.prescriptions || []
+    } else {
+      prescriptions.value = []
+      showFeedback('error', res?.message || '加载处方记录失败')
+    }
     pagination.currentPage = 1
   } finally {
     loading.value = false
@@ -152,6 +165,8 @@ const showPrescriptionDetail = async (recordId) => {
     if (res?.success) {
       currentRecord.value = res.payload?.prescription || null
       medications.value = res.payload?.medications || []
+    } else {
+      showFeedback('error', res?.message || '加载处方详情失败')
     }
   } finally {
     detailLoading.value = false
@@ -160,6 +175,12 @@ const showPrescriptionDetail = async (recordId) => {
 
 const closeModal = () => {
   detailVisible.value = false
+}
+
+const clearFilters = async () => {
+  patientName.value = ''
+  filterDate.value = ''
+  await loadPrescriptions()
 }
 
 onMounted(loadPrescriptions)

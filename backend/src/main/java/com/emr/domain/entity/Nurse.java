@@ -8,6 +8,8 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.List;
+
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -38,4 +40,10 @@ public class Nurse {
 
     @TableField(exist = false)
     private String loginStatus;
+
+    @TableField(exist = false)
+    private List<Long> doctorIds;
+
+    @TableField(exist = false)
+    private String doctorNames;
 }

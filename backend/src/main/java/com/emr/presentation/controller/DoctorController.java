@@ -16,6 +16,7 @@ import com.emr.domain.entity.Ward;
 import com.emr.infrastructure.mapper.AdmissionRecordMapper;
 import com.emr.infrastructure.mapper.AppointmentMapper;
 import com.emr.infrastructure.mapper.DoctorMapper;
+import com.emr.infrastructure.mapper.DoctorNurseRelationMapper;
 import com.emr.infrastructure.mapper.DrugMapper;
 import com.emr.infrastructure.mapper.MedicalRecordMapper;
 import com.emr.infrastructure.mapper.MedicationOrderMapper;
@@ -37,6 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
@@ -59,6 +61,7 @@ public class DoctorController {
     private final DrugMapper drugMapper;
     private final PharmacyMapper pharmacyMapper;
     private final AdmissionRecordMapper admissionRecordMapper;
+    private final DoctorNurseRelationMapper doctorNurseRelationMapper;
 
     private Long getDoctorId(HttpSession session) {
         Long doctorId = (Long) session.getAttribute("doctorUserId");
@@ -174,11 +177,19 @@ public class DoctorController {
 
     @GetMapping("/prescriptions")
     public ActionResult getPrescriptions(@RequestParam(required = false) String patientName,
-                                          HttpSession session) {
+                                          @RequestParam(required = false) String date,
+                                           HttpSession session) {
         Long doctorId = getDoctorId(session);
         List<MedicalRecord> records = (patientName != null && !patientName.isEmpty())
                 ? medicalRecordMapper.getRecordByDoctorIdAndName(doctorId, patientName)
                 : medicalRecordMapper.getRecordByDoctorId(doctorId);
+        LocalDate queryDate = parseOptionalDate(date);
+        if (!isBlank(date) && queryDate == null) return ActionResult.fail("日期格式错误");
+        if (queryDate != null) {
+            records = records.stream()
+                    .filter(record -> isSameDate(record.getRecordDate(), queryDate))
+                    .toList();
+        }
         return ActionResult.ok("ok", Map.of("prescriptions", records));
     }
 
@@ -209,7 +220,8 @@ public class DoctorController {
     @GetMapping("/drug-orders")
     public ActionResult getDrugOrders(@RequestParam(required = false) String patientName,
                                        @RequestParam(required = false) Long orderId,
-                                       HttpSession session) {
+                                       @RequestParam(required = false) String date,
+                                        HttpSession session) {
         Long doctorId = getDoctorId(session);
         List<MedicationOrder> orders;
         if (patientName != null && !patientName.isEmpty()) {
@@ -219,6 +231,13 @@ public class DoctorController {
             orders = order != null && Objects.equals(order.getDoctorId(), doctorId) ? List.of(order) : List.of();
         } else {
             orders = medicationOrderController.queryMedicationOrderByDoctorId(doctorId);
+        }
+        LocalDate queryDate = parseOptionalDate(date);
+        if (!isBlank(date) && queryDate == null) return ActionResult.fail("日期格式错误");
+        if (queryDate != null) {
+            orders = orders.stream()
+                    .filter(order -> isSameDate(order.getOrderDate(), queryDate))
+                    .toList();
         }
         return ActionResult.ok("ok", Map.of("orders", orders));
     }
@@ -241,8 +260,11 @@ public class DoctorController {
     @GetMapping("/profile")
     public ActionResult getProfile(HttpSession session) {
         Long doctorId = getDoctorId(session);
+        if (doctorId == null) return ActionResult.fail("无医生权限");
         Doctor doctor = doctorMapper.getByDoctorId(doctorId);
         if (doctor == null) return ActionResult.fail("未找到医生信息");
+        doctor.setNurseIds(doctorNurseRelationMapper.getNurseIdsByDoctorId(doctorId));
+        doctor.setNurseNames(doctorNurseRelationMapper.getNurseNamesByDoctorId(doctorId));
         return ActionResult.ok("ok", Map.of("doctor", doctor));
     }
 
@@ -294,5 +316,22 @@ public class DoctorController {
 
     private String asString(Object value) {
         return value == null ? null : value.toString();
+    }
+
+    private LocalDate parseOptionalDate(String value) {
+        if (isBlank(value)) return null;
+        try {
+            return LocalDate.parse(value.trim());
+        } catch (DateTimeParseException ex) {
+            return null;
+        }
+    }
+
+    private boolean isSameDate(LocalDateTime value, LocalDate date) {
+        return value != null && value.toLocalDate().equals(date);
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
     }
 }

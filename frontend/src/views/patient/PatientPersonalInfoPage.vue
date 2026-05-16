@@ -1,9 +1,5 @@
 <template>
   <LegacyPatientLayout active="profile">
-    <div v-if="notice.text" class="flash-messages">
-      <div class="flash-message" :class="notice.type">{{ notice.text }}</div>
-    </div>
-
     <div id="info1">
       <div v-if="patient" class="d_information">
         <p>账号:{{ patient.account || patient.username || patient.patientId }}</p>
@@ -54,6 +50,7 @@ import { useRouter } from 'vue-router'
 import LegacyPatientLayout from '../../components/LegacyPatientLayout.vue'
 import { logout } from '../../api/auth'
 import * as patientApi from '../../api/patient'
+import { showFeedback } from '../../utils/feedback'
 
 const router = useRouter()
 const patient = ref(null)
@@ -61,7 +58,6 @@ const contactForm = ref({ newContact: '' })
 const passwordForm = ref({ oldPassword: '', newPassword: '' })
 const deleteDialogVisible = ref(false)
 const deletePassword = ref('')
-const notice = ref({ type: '', text: '' })
 
 const maskedIdCard = computed(() => {
   const id = patient.value?.idCard || ''
@@ -71,7 +67,7 @@ const maskedIdCard = computed(() => {
 })
 
 const showNotice = (type, text) => {
-  notice.value = { type, text }
+  showFeedback(type, text)
 }
 
 const loadProfile = async () => {

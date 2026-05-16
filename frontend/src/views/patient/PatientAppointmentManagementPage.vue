@@ -2,10 +2,6 @@
   <LegacyPatientLayout active="appointments">
     <div id="appoint">
       <section class="add_app">
-        <div v-if="notice.text" class="msg-box">
-          <div class="msg" :class="notice.type">{{ notice.text }}</div>
-        </div>
-
         <form id="appointment-form" @submit.prevent="submitAppointment">
           <p class="p2">预约选择</p>
           <div class="appointment-control-row">
@@ -29,7 +25,10 @@
               </select>
             </label>
 
-            <span id="selected-label" class="appointment-selected">已选择：{{ selectedLabel || '未选择' }}</span>
+            <div id="selected-label" class="appointment-selected">
+              <span class="selected-caption">当前选择</span>
+              <strong>{{ selectedLabel || '未选择科室和医生' }}</strong>
+            </div>
 
             <label class="appointment-field appointment-date-field">
               <span>日期</span>
@@ -43,7 +42,9 @@
               </select>
             </label>
 
-            <input id="add" class="appointment-submit-btn" :disabled="submitting || !timeOptions.length" type="submit" :value="submitting ? '新增中' : '新增'">
+            <button id="add" class="appointment-submit-btn" :disabled="submitting || !timeOptions.length" type="submit">
+              {{ submitting ? '新增中' : '新增预约' }}
+            </button>
           </div>
         </form>
       </section>
@@ -124,10 +125,11 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessageBox } from 'element-plus'
 import LegacyPatientLayout from '../../components/LegacyPatientLayout.vue'
 import { getDepartments, getDoctors } from '../../api/auth'
 import * as patientApi from '../../api/patient'
+import { showFeedback } from '../../utils/feedback'
 
 const departments = ref([])
 const doctors = ref([])
@@ -153,7 +155,6 @@ const pagination = reactive({
   currentPage: 1,
   pageSize: 10
 })
-const notice = ref({ type: '', text: '' })
 
 const selectedLabel = computed(() => {
   const dep = departments.value.find(item => String(item.departmentId) === String(selectedDept.value))
@@ -222,12 +223,10 @@ const ensureValidAppointmentTime = () => {
 }
 
 const showNotice = (type, text) => {
-  notice.value = { type, text }
+  showFeedback(type, text)
 }
 
-const clearNotice = () => {
-  notice.value = { type: '', text: '' }
-}
+const clearNotice = () => {}
 
 const formatDate = (value) => {
   if (!value) return ''
@@ -343,7 +342,7 @@ const deleteAppointment = async (appointment) => {
   }
   const res = await patientApi.deleteAppointment(appointment.appointmentId)
   if (res?.success) {
-    ElMessage.success(res.message || '删除成功')
+    showNotice('success', res.message || '删除成功')
     await loadAppointments()
   } else {
     showNotice('error', res?.message || '删除失败')

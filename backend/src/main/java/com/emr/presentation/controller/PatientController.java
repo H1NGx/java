@@ -106,7 +106,7 @@ public class PatientController {
 
     @GetMapping("/drug-orders")
     public ActionResult getDrugOrders(@RequestParam(required = false) String doctorName,
-                                       HttpSession session) {
+                                        HttpSession session) {
         Long patientId = getPatientId(session);
         List<MedicationOrder> orders = orderController.getMedicationOrderByPatientId(patientId);
         if (doctorName != null && !doctorName.trim().isEmpty()) {
@@ -179,4 +179,5 @@ public class PatientController {
         }
         return LocalDateTime.parse(text, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
     }
+
 }

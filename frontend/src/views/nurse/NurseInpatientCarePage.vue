@@ -50,6 +50,19 @@
         </el-form-item>
       </el-form>
 
+      <div class="nurse-record-filter">
+        <span>护理日期</span>
+        <el-date-picker
+          v-model="recordDate"
+          type="date"
+          value-format="YYYY-MM-DD"
+          placeholder="选择日期"
+          clearable
+          @change="reloadCurrentRecords"
+          @clear="reloadCurrentRecords"
+        />
+      </div>
+
       <el-table :data="pagedRecords" border class="nurse-detail-table" empty-text="暂无护理记录">
         <el-table-column prop="careTime" label="记录时间" min-width="160">
           <template #default="{ row }">{{ formatDate(row.careTime) }}</template>
@@ -75,9 +88,9 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
 import LegacyNurseLayout from '../../components/LegacyNurseLayout.vue'
 import * as nurseApi from '../../api/nurse'
+import { showFeedback } from '../../utils/feedback'
 
 const inpatients = ref([])
 const loading = ref(false)
@@ -88,6 +101,7 @@ const pagination = reactive({
 const careVisible = ref(false)
 const currentAdmission = ref(null)
 const records = ref([])
+const recordDate = ref('')
 const recordPagination = reactive({
   currentPage: 1,
   pageSize: 10
@@ -126,7 +140,7 @@ const loadInpatients = async () => {
       inpatients.value = res.payload?.inpatients || []
       pagination.currentPage = 1
     } else {
-      ElMessage.error(res?.message || '加载住院患者失败')
+      showFeedback('error', res?.message || '加载住院患者失败')
     }
   } finally {
     loading.value = false
@@ -134,25 +148,32 @@ const loadInpatients = async () => {
 }
 
 const loadRecords = async (admissionId) => {
-  const res = await nurseApi.getNursingRecords(admissionId)
+  const res = await nurseApi.getNursingRecords(admissionId, recordDate.value || undefined)
   if (res?.success) {
     records.value = res.payload?.records || []
     recordPagination.currentPage = 1
   } else {
-    ElMessage.error(res?.message || '加载护理记录失败')
+    showFeedback('error', res?.message || '加载护理记录失败')
   }
 }
 
 const openCareDialog = async (row) => {
   currentAdmission.value = row
   careForm.value = { vitalSigns: '', content: '' }
+  recordDate.value = ''
   careVisible.value = true
   await loadRecords(row.admissionId)
 }
 
+const reloadCurrentRecords = async () => {
+  if (currentAdmission.value?.admissionId) {
+    await loadRecords(currentAdmission.value.admissionId)
+  }
+}
+
 const submitCareRecord = async () => {
   if (!careForm.value.content) {
-    ElMessage.error('请填写护理内容')
+    showFeedback('error', '请填写护理内容')
     return
   }
   saving.value = true
@@ -163,11 +184,11 @@ const submitCareRecord = async () => {
       content: careForm.value.content
     })
     if (res?.success) {
-      ElMessage.success(res.message || '护理记录已保存')
+      showFeedback('success', res.message || '护理记录已保存')
       careForm.value = { vitalSigns: '', content: '' }
       await loadRecords(currentAdmission.value.admissionId)
     } else {
-      ElMessage.error(res?.message || '保存护理记录失败')
+      showFeedback('error', res?.message || '保存护理记录失败')
     }
   } finally {
     saving.value = false

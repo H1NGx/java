@@ -14,7 +14,16 @@
             @keyup.enter="loadOrders"
             @clear="loadOrders"
           />
+          <el-date-picker
+            v-model="orderDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            placeholder="订单日期"
+            clearable
+            @clear="loadOrders"
+          />
           <el-button :loading="loading" type="primary" @click="loadOrders">查询</el-button>
+          <el-button @click="clearFilters">全部</el-button>
         </div>
       </div>
 
@@ -87,9 +96,9 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
 import LegacyNurseLayout from '../../components/LegacyNurseLayout.vue'
 import * as nurseApi from '../../api/nurse'
+import { showFeedback } from '../../utils/feedback'
 
 const orders = ref([])
 const loading = ref(false)
@@ -98,6 +107,7 @@ const pagination = reactive({
   pageSize: 10
 })
 const patientName = ref('')
+const orderDate = ref('')
 const detailVisible = ref(false)
 const currentOrder = ref(null)
 const details = ref([])
@@ -120,13 +130,15 @@ const pagedOrders = computed(() => {
 const loadOrders = async () => {
   loading.value = true
   try {
-    const params = patientName.value ? { patientName: patientName.value } : {}
+    const params = {}
+    if (patientName.value) params.patientName = patientName.value
+    if (orderDate.value) params.date = orderDate.value
     const res = await nurseApi.getNurseDrugOrders(params)
     if (res?.success) {
       orders.value = res.payload?.orders || []
       pagination.currentPage = 1
     } else {
-      ElMessage.error(res?.message || '加载药品订单失败')
+      showFeedback('error', res?.message || '加载药品订单失败')
     }
   } finally {
     loading.value = false
@@ -142,18 +154,24 @@ const openDetail = async (row) => {
     currentOrder.value = res.payload?.order || row
     details.value = res.payload?.details || []
   } else {
-    ElMessage.error(res?.message || '加载订单详情失败')
+    showFeedback('error', res?.message || '加载订单详情失败')
   }
 }
 
 const handlePickup = async (row) => {
   const res = await nurseApi.confirmNursePickup(row.orderId)
   if (res?.success) {
-    ElMessage.success(res.message || '取药确认成功')
+    showFeedback('success', res.message || '取药确认成功')
     await loadOrders()
   } else {
-    ElMessage.error(res?.message || '取药确认失败')
+    showFeedback('error', res?.message || '取药确认失败')
   }
+}
+
+const clearFilters = async () => {
+  patientName.value = ''
+  orderDate.value = ''
+  await loadOrders()
 }
 
 onMounted(loadOrders)

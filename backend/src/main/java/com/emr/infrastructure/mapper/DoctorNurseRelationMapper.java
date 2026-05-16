@@ -27,6 +27,15 @@ public interface DoctorNurseRelationMapper extends BaseMapper<DoctorNurseRelatio
             "WHERE r.doctor_id = #{doctorId}")
     String getNurseNamesByDoctorId(@Param("doctorId") Long doctorId);
 
+    @Select("SELECT GROUP_CONCAT(d.name ORDER BY d.doctor_id SEPARATOR '、') " +
+            "FROM doctor_nurse_relations r " +
+            "JOIN doctors d ON d.doctor_id = r.doctor_id " +
+            "WHERE r.nurse_id = #{nurseId}")
+    String getDoctorNamesByNurseId(@Param("nurseId") Long nurseId);
+
     @Delete("DELETE FROM doctor_nurse_relations WHERE doctor_id = #{doctorId}")
     int deleteByDoctorId(@Param("doctorId") Long doctorId);
+
+    @Delete("DELETE FROM doctor_nurse_relations WHERE nurse_id = #{nurseId}")
+    int deleteByNurseId(@Param("nurseId") Long nurseId);
 }

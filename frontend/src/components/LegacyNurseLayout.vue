@@ -13,6 +13,9 @@
       <div class="nav2" :class="{ active: active === 'inpatients' }">
         <div class="n_logo" id="nurse-inpatient"><router-link to="/nurse/inpatients">住院护理</router-link></div>
       </div>
+      <div class="nav2" :class="{ active: active === 'profile' }">
+        <div class="n_logo" id="information"><router-link to="/nurse/profile">个人信息</router-link></div>
+      </div>
     </nav>
 
     <main class="detail" id="main-content">

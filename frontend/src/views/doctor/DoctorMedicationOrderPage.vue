@@ -1,9 +1,5 @@
 <template>
   <LegacyDoctorLayout active="drug-orders">
-    <div v-if="notice.text" class="flash-messages">
-      <div class="flash-message" :class="notice.type">{{ notice.text }}</div>
-    </div>
-
     <div id="prescription">
       <div class="search">
         <form class="ap" @submit.prevent="loadOrders">
@@ -11,7 +7,10 @@
           <input v-model.trim="filterPatientName" type="text" name="pname" class="da">
           <span>订单号筛选</span>
           <input v-model.trim="filterOrderId" type="text" name="order_id" class="da">
+          <span>订单日期筛选</span>
+          <input v-model="filterOrderDate" type="date" name="order_date" class="da">
           <input type="submit" value="确定" class="de">
+          <button class="filter-clear-btn" type="button" @click="clearFilters">全部</button>
         </form>
       </div>
 
@@ -139,18 +138,20 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { ElMessageBox } from 'element-plus'
 import LegacyDoctorLayout from '../../components/LegacyDoctorLayout.vue'
 import * as doctorApi from '../../api/doctor'
+import { showFeedback } from '../../utils/feedback'
 
 const filterPatientName = ref('')
 const filterOrderId = ref('')
+const filterOrderDate = ref('')
 const orders = ref([])
 const loading = ref(false)
 const pagination = reactive({
   currentPage: 1,
   pageSize: 10
 })
-const notice = ref({ type: '', text: '' })
 
 const detailVisible = ref(false)
 const detailLoading = ref(false)
@@ -158,7 +159,7 @@ const currentOrder = ref(null)
 const currentDetails = ref([])
 
 const showNotice = (type, text) => {
-  notice.value = { type, text }
+  showFeedback(type, text)
 }
 
 const formatDate = (value) => {
@@ -188,6 +189,7 @@ const loadOrders = async () => {
     const params = {}
     if (filterPatientName.value) params.patientName = filterPatientName.value
     if (filterOrderId.value) params.orderId = filterOrderId.value
+    if (filterOrderDate.value) params.date = filterOrderDate.value
     const res = await doctorApi.getDoctorDrugOrders(params)
     if (res?.success) {
       orders.value = res.payload?.orders || []
@@ -221,7 +223,15 @@ const showOrderDetail = async (orderId) => {
 }
 
 const cancelOrder = async (order) => {
-  if (!window.confirm('确定要取消该药品订单吗？')) return
+  try {
+    await ElMessageBox.confirm('确定要取消该药品订单吗？', '取消订单', {
+      type: 'warning',
+      confirmButtonText: '确定取消',
+      cancelButtonText: '返回'
+    })
+  } catch {
+    return
+  }
   const res = await doctorApi.cancelDrugOrder(order.orderId)
   if (res?.success) {
     showNotice('success', res.message || '订单取消成功')
@@ -233,6 +243,13 @@ const cancelOrder = async (order) => {
 
 const closeModal = () => {
   detailVisible.value = false
+}
+
+const clearFilters = async () => {
+  filterPatientName.value = ''
+  filterOrderId.value = ''
+  filterOrderDate.value = ''
+  await loadOrders()
 }
 
 onMounted(loadOrders)

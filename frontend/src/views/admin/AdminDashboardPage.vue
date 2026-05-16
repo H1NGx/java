@@ -271,7 +271,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Search } from '@element-plus/icons-vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessageBox } from 'element-plus'
 import LegacyAdminLayout from '../../components/LegacyAdminLayout.vue'
 import {
   createAdminResource,
@@ -282,6 +282,7 @@ import {
   resetAdminAccountPassword,
   updateAdminResource
 } from '../../api/admin'
+import { showFeedback } from '../../utils/feedback'
 
 const resourceConfigs = [
   {
@@ -359,6 +360,7 @@ const resourceConfigs = [
       { prop: 'gender', label: '性别', width: 90 },
       { prop: 'contact', label: '联系方式' },
       { prop: 'idCard', label: '身份证号', width: 180 },
+      { prop: 'doctorNames', label: '负责医生', width: 220 },
       { prop: 'username', label: '登录账号', width: 120 }
     ],
     fields: [
@@ -368,6 +370,7 @@ const resourceConfigs = [
       { prop: 'gender', label: '性别', type: 'select', options: ['男', '女'] },
       { prop: 'contact', label: '联系方式' },
       { prop: 'idCard', label: '身份证号', required: true },
+      { prop: 'doctorIds', label: '负责医生', type: 'multiselect', optionsSource: 'doctors' },
       { prop: 'username', label: '登录账号（留空自动生成）', createOnly: true },
       { prop: 'password', label: '初始密码', createOnly: true }
     ]
@@ -469,6 +472,7 @@ const rows = reactive({
 })
 const departmentOptions = ref([])
 const nurseOptions = ref([])
+const doctorOptions = ref([])
 const filters = reactive({
   q: '',
   departmentId: null,
@@ -554,6 +558,11 @@ const loadNurseOptions = async () => {
   if (res.success) nurseOptions.value = res.payload?.nurses || []
 }
 
+const loadDoctorOptions = async () => {
+  const res = await listAdminResource('doctors')
+  if (res.success) doctorOptions.value = res.payload?.doctors || []
+}
+
 const loadResource = async (resource = activeResource.value) => {
   pagination.currentPage = 1
   loading.value = true
@@ -563,7 +572,7 @@ const loadResource = async (resource = activeResource.value) => {
     if (res.success) {
       rows[resource] = res.payload?.[config.payloadKey] || []
     } else {
-      ElMessage.error(res.message || '数据加载失败')
+      showFeedback('error', res.message || '数据加载失败')
     }
   } finally {
     loading.value = false
@@ -576,6 +585,7 @@ const loadAll = async () => {
     await loadSummary()
     await loadDepartmentOptions()
     await loadNurseOptions()
+    await loadDoctorOptions()
     await Promise.all(resourceConfigs.map(config => loadResource(config.resource)))
   } finally {
     refreshing.value = false
@@ -632,6 +642,7 @@ const handleResourceChange = async (resource) => {
   if (resource !== 'departments') {
     await loadDepartmentOptions()
     await loadNurseOptions()
+    await loadDoctorOptions()
   }
   await loadResource(resource)
 }
@@ -683,19 +694,19 @@ const submitForm = async () => {
     return value === undefined || value === null || value === ''
   })
   if (missing) {
-    ElMessage.error(`请填写${missing.label}`)
+    showFeedback('error', `请填写${missing.label}`)
     return
   }
   if (dialogMode.value === 'create' && activeResource.value === 'doctors' && form.username && !/^dc\d{6}$/.test(form.username)) {
-    ElMessage.error('医生账号必须为dc开头的8位账号，例如dc000001')
+    showFeedback('error', '医生账号必须为dc开头的8位账号，例如dc000001')
     return
   }
   if (dialogMode.value === 'create' && activeResource.value === 'patients' && form.username && !/^p\d{6}$/.test(form.username)) {
-    ElMessage.error('患者账号必须为p开头的7位账号，例如p000001')
+    showFeedback('error', '患者账号必须为p开头的7位账号，例如p000001')
     return
   }
   if (dialogMode.value === 'create' && activeResource.value === 'nurses' && form.username && !/^nur\d{6}$/.test(form.username)) {
-    ElMessage.error('护士账号必须为nur开头的9位账号，例如nur000001')
+    showFeedback('error', '护士账号必须为nur开头的9位账号，例如nur000001')
     return
   }
 
@@ -711,12 +722,16 @@ const submitForm = async () => {
       ? await createAdminResource(config.resource, payload)
       : await updateAdminResource(config.resource, editingId.value, payload)
     if (res.success) {
-      ElMessage.success(res.message || '保存成功')
+      showFeedback('success', res.message || '保存成功')
       dialogVisible.value = false
       await loadResource(config.resource)
+      if (['doctors', 'nurses'].includes(config.resource)) {
+        await loadNurseOptions()
+        await loadDoctorOptions()
+      }
       await loadSummary()
     } else {
-      ElMessage.error(res.message || '保存失败')
+      showFeedback('error', res.message || '保存失败')
     }
   } finally {
     saving.value = false
@@ -736,11 +751,11 @@ const removeRow = async (row) => {
   }
   const res = await deleteAdminResource(config.resource, row[config.idKey])
   if (res.success) {
-    ElMessage.success(res.message || '删除成功')
+    showFeedback('success', res.message || '删除成功')
     await loadResource(config.resource)
     await loadSummary()
   } else {
-    ElMessage.error(res.message || '删除失败')
+    showFeedback('error', res.message || '删除失败')
   }
 }
 
@@ -758,11 +773,11 @@ const resetPassword = async (row) => {
       password: result.value
     })
     if (res.success) {
-      ElMessage.success(res.message || '密码已重置')
+      showFeedback('success', res.message || '密码已重置')
       await loadResource(config.resource)
       await loadSummary()
     } else {
-      ElMessage.error(res.message || '密码重置失败')
+      showFeedback('error', res.message || '密码重置失败')
     }
   } catch (_err) {
   }
@@ -784,11 +799,11 @@ const cancelAppointment = async (row) => {
   }
   const res = await cancelAdminAppointment(row.appointmentId)
   if (res.success) {
-    ElMessage.success(res.message || '预约已取消')
+    showFeedback('success', res.message || '预约已取消')
     await loadResource('appointments')
     await loadSummary()
   } else {
-    ElMessage.error(res.message || '取消失败')
+    showFeedback('error', res.message || '取消失败')
   }
 }
 
@@ -814,6 +829,14 @@ const getFieldOptions = (field) => {
     return nurseOptions.value
       .filter(item => !form.departmentId || item.departmentId === form.departmentId)
       .map(item => ({ label: `${item.name}（${item.departmentName || '未分配科室'}）`, value: item.nurseId }))
+  }
+  if (field.optionsSource === 'doctors') {
+    return doctorOptions.value
+      .filter(item => !form.departmentId || item.departmentId === form.departmentId)
+      .map(item => ({
+        label: `${item.name}（${item.departmentName || '未分配科室'} / 当前护士：${item.nurseNames || '未分配'}）`,
+        value: item.doctorId
+      }))
   }
   return []
 }

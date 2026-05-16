@@ -5,6 +5,8 @@ import com.emr.domain.entity.AdmissionRecord;
 import com.emr.domain.entity.Appointment;
 import com.emr.domain.entity.CheckInRecord;
 import com.emr.domain.entity.MedicationOrder;
+import com.emr.domain.entity.Nurse;
+import com.emr.domain.entity.NurseAccount;
 import com.emr.domain.entity.NursingRecord;
 import com.emr.domain.entity.OrderDetail;
 import com.emr.infrastructure.mapper.AdmissionNurseRelationMapper;
@@ -13,6 +15,8 @@ import com.emr.infrastructure.mapper.AppointmentMapper;
 import com.emr.infrastructure.mapper.CheckInRecordMapper;
 import com.emr.infrastructure.mapper.DoctorNurseRelationMapper;
 import com.emr.infrastructure.mapper.MedicationOrderMapper;
+import com.emr.infrastructure.mapper.NurseAccountMapper;
+import com.emr.infrastructure.mapper.NurseMapper;
 import com.emr.infrastructure.mapper.NursingRecordMapper;
 import com.emr.infrastructure.mapper.OrderDetailMapper;
 import jakarta.servlet.http.HttpSession;
@@ -29,6 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -46,12 +51,59 @@ public class NurseController {
     private final AdmissionRecordMapper admissionRecordMapper;
     private final AdmissionNurseRelationMapper admissionNurseRelationMapper;
     private final NursingRecordMapper nursingRecordMapper;
+    private final NurseMapper nurseMapper;
+    private final NurseAccountMapper nurseAccountMapper;
 
-    @GetMapping("/check-ins/today")
-    public ActionResult getTodayCheckIns(HttpSession session) {
+    @GetMapping("/profile")
+    public ActionResult getProfile(HttpSession session) {
         Long nurseId = getNurseId(session);
         if (nurseId == null) return ActionResult.fail("无护士权限");
-        List<Appointment> queue = checkInRecordMapper.getTodayQueueByNurseId(nurseId, LocalDate.now());
+        Nurse nurse = nurseMapper.getByNurseId(nurseId);
+        if (nurse == null) return ActionResult.fail("未找到护士信息");
+        attachAccountAndDoctors(nurse);
+        return ActionResult.ok("ok", Map.of("nurse", nurse));
+    }
+
+    @PutMapping("/profile")
+    @Transactional
+    public ActionResult updateProfile(@RequestBody Map<String, String> body, HttpSession session) {
+        Long nurseId = getNurseId(session);
+        if (nurseId == null) return ActionResult.fail("无护士权限");
+        Nurse nurse = nurseMapper.getByNurseId(nurseId);
+        if (nurse == null) return ActionResult.fail("未找到护士信息");
+
+        String newContact = body.get("newContact");
+        if (!isBlank(newContact)) {
+            nurse.setContact(newContact.trim());
+            nurseMapper.updateById(nurse);
+        }
+
+        String newPassword = body.get("newPassword");
+        if (!isBlank(newPassword)) {
+            NurseAccount account = nurseAccountMapper.getByNurseId(nurseId);
+            if (account == null) return ActionResult.fail("账户信息不存在");
+            if (!account.verifyPassword(body.get("oldPassword"))) {
+                return ActionResult.fail("原密码错误");
+            }
+            account.setPassword(newPassword.trim());
+            nurseAccountMapper.updateById(account);
+        }
+
+        return ActionResult.ok("个人信息修改成功");
+    }
+
+    @GetMapping("/check-ins/today")
+    public ActionResult getTodayCheckIns(@RequestParam(required = false) String date,
+                                         HttpSession session) {
+        Long nurseId = getNurseId(session);
+        if (nurseId == null) return ActionResult.fail("无护士权限");
+        LocalDate queueDate;
+        try {
+            queueDate = isBlank(date) ? LocalDate.now() : LocalDate.parse(date);
+        } catch (DateTimeParseException ex) {
+            return ActionResult.fail("日期格式错误");
+        }
+        List<Appointment> queue = checkInRecordMapper.getTodayQueueByNurseId(nurseId, queueDate);
         return ActionResult.ok("ok", Map.of("appointments", queue));
     }
 
@@ -82,12 +134,20 @@ public class NurseController {
 
     @GetMapping("/drug-orders")
     public ActionResult getDrugOrders(@RequestParam(required = false) String patientName,
+                                      @RequestParam(required = false) String date,
                                       HttpSession session) {
         Long nurseId = getNurseId(session);
         if (nurseId == null) return ActionResult.fail("无护士权限");
         List<MedicationOrder> orders = isBlank(patientName)
                 ? medicationOrderMapper.getOrderByNurseId(nurseId)
                 : medicationOrderMapper.getOrderByNurseIdAndName(nurseId, patientName.trim());
+        LocalDate queryDate = parseOptionalDate(date);
+        if (!isBlank(date) && queryDate == null) return ActionResult.fail("日期格式错误");
+        if (queryDate != null) {
+            orders = orders.stream()
+                    .filter(order -> isSameDate(order.getOrderDate(), queryDate))
+                    .toList();
+        }
         return ActionResult.ok("ok", Map.of("orders", orders));
     }
 
@@ -131,11 +191,21 @@ public class NurseController {
     }
 
     @GetMapping("/nursing-records")
-    public ActionResult getNursingRecords(@RequestParam Long admissionId, HttpSession session) {
+    public ActionResult getNursingRecords(@RequestParam Long admissionId,
+                                          @RequestParam(required = false) String date,
+                                          HttpSession session) {
         Long nurseId = getNurseId(session);
         if (nurseId == null) return ActionResult.fail("无护士权限");
         if (!hasAdmissionAccess(nurseId, admissionId)) return ActionResult.fail("无权查看该住院护理记录");
-        return ActionResult.ok("ok", Map.of("records", nursingRecordMapper.getByAdmissionId(admissionId)));
+        LocalDate queryDate = parseOptionalDate(date);
+        if (!isBlank(date) && queryDate == null) return ActionResult.fail("日期格式错误");
+        List<NursingRecord> records = nursingRecordMapper.getByAdmissionId(admissionId);
+        if (queryDate != null) {
+            records = records.stream()
+                    .filter(record -> isSameDate(record.getCareTime(), queryDate))
+                    .toList();
+        }
+        return ActionResult.ok("ok", Map.of("records", records));
     }
 
     @PostMapping("/nursing-records")
@@ -162,7 +232,20 @@ public class NurseController {
     }
 
     private Long getNurseId(HttpSession session) {
-        return (Long) session.getAttribute("nurseUserId");
+        Long nurseId = (Long) session.getAttribute("nurseUserId");
+        if (nurseId != null) return nurseId;
+        return "nurse".equals(session.getAttribute("role")) ? (Long) session.getAttribute("userId") : null;
+    }
+
+    private void attachAccountAndDoctors(Nurse nurse) {
+        NurseAccount account = nurseAccountMapper.getByNurseId(nurse.getNurseId());
+        if (account != null) {
+            nurse.setAccountId(account.getAccountId());
+            nurse.setUsername(account.getUsername());
+            nurse.setLoginStatus(account.getLoginStatus());
+        }
+        nurse.setDoctorIds(doctorNurseRelationMapper.getDoctorIdsByNurseId(nurse.getNurseId()));
+        nurse.setDoctorNames(doctorNurseRelationMapper.getDoctorNamesByNurseId(nurse.getNurseId()));
     }
 
     private ActionResult requireAssignedDoctor(Long nurseId, Long doctorId) {
@@ -188,6 +271,19 @@ public class NurseController {
 
     private String asString(Object value) {
         return value == null ? null : value.toString();
+    }
+
+    private LocalDate parseOptionalDate(String value) {
+        if (isBlank(value)) return null;
+        try {
+            return LocalDate.parse(value.trim());
+        } catch (DateTimeParseException ex) {
+            return null;
+        }
+    }
+
+    private boolean isSameDate(LocalDateTime value, LocalDate date) {
+        return value != null && value.toLocalDate().equals(date);
     }
 
     private boolean isBlank(String value) {

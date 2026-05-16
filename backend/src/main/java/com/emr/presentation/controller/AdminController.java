@@ -368,6 +368,9 @@ public class AdminController {
         if (isBlank(nurse.getName())) return ActionResult.fail("护士姓名不能为空");
         ActionResult validation = validateNurse(nurse, null);
         if (validation != null) return validation;
+        List<Long> doctorIds = nurseDoctorIds(body);
+        ActionResult doctorValidation = validateNurseDoctorAssignment(nurse, doctorIds);
+        if (doctorValidation != null) return doctorValidation;
         nurseMapper.insert(nurse);
 
         NurseAccount account = new NurseAccount();
@@ -384,10 +387,14 @@ public class AdminController {
             return ActionResult.fail("护士登录账号已存在");
         }
         nurseAccountMapper.insert(account);
+        if (body.containsKey("doctorIds")) {
+            syncNurseDoctors(nurse.getNurseId(), doctorIds);
+        }
         return ActionResult.ok("护士已新增", Map.of("nurse", nurse, "account", account));
     }
 
     @PutMapping("/nurses/{id}")
+    @Transactional
     public ActionResult updateNurse(@PathVariable Long id, @RequestBody Map<String, Object> body,
                                     HttpSession session) {
         ActionResult denied = requireAdmin(session);
@@ -396,7 +403,15 @@ public class AdminController {
         nurse.setNurseId(id);
         ActionResult validation = validateNurse(nurse, id);
         if (validation != null) return validation;
-        return mutationResult(nurseMapper.updateById(nurse), "护士已更新", "护士不存在或未变更");
+        List<Long> doctorIds = nurseDoctorIds(body);
+        ActionResult doctorValidation = validateNurseDoctorAssignment(nurse, doctorIds);
+        if (doctorValidation != null) return doctorValidation;
+        if (nurseMapper.selectById(id) == null) return ActionResult.fail("护士不存在");
+        nurseMapper.updateById(nurse);
+        if (body.containsKey("doctorIds")) {
+            syncNurseDoctors(id, doctorIds);
+        }
+        return ActionResult.ok("护士已更新");
     }
 
     @PutMapping("/nurses/{id}/password")
@@ -786,6 +801,8 @@ public class AdminController {
                 nurse.setUsername(account.getUsername());
                 nurse.setLoginStatus(account.getLoginStatus());
             }
+            nurse.setDoctorIds(doctorNurseRelationMapper.getDoctorIdsByNurseId(nurse.getNurseId()));
+            nurse.setDoctorNames(doctorNurseRelationMapper.getDoctorNamesByNurseId(nurse.getNurseId()));
         });
     }
 
@@ -853,11 +870,26 @@ public class AdminController {
         return null;
     }
 
+    private ActionResult validateNurseDoctorAssignment(Nurse nurse, List<Long> doctorIds) {
+        for (Long doctorId : doctorIds) {
+            Doctor doctor = doctorMapper.selectById(doctorId);
+            if (doctor == null) return ActionResult.fail("所选医生不存在: " + doctorId);
+            if (doctor.getDepartmentId() == null || !doctor.getDepartmentId().equals(nurse.getDepartmentId())) {
+                return ActionResult.fail("医生必须与护士属于同一科室: " + doctor.getName());
+            }
+        }
+        return null;
+    }
+
     private List<Long> doctorNurseIds(Map<String, Object> body) {
         List<Long> nurseIds = asLongList(body.get("nurseIds"));
         if (!nurseIds.isEmpty()) return nurseIds;
         Long nurseId = asLong(body.get("nurseId"));
         return nurseId == null ? List.of() : List.of(nurseId);
+    }
+
+    private List<Long> nurseDoctorIds(Map<String, Object> body) {
+        return asLongList(body.get("doctorIds"));
     }
 
     private ActionResult validatePatient(Patient patient, Long currentPatientId) {
@@ -978,6 +1010,17 @@ public class AdminController {
     private void syncDoctorNurses(Long doctorId, List<Long> nurseIds) {
         doctorNurseRelationMapper.deleteByDoctorId(doctorId);
         for (Long nurseId : nurseIds) {
+            DoctorNurseRelation relation = new DoctorNurseRelation();
+            relation.setDoctorId(doctorId);
+            relation.setNurseId(nurseId);
+            doctorNurseRelationMapper.insert(relation);
+        }
+    }
+
+    private void syncNurseDoctors(Long nurseId, List<Long> doctorIds) {
+        doctorNurseRelationMapper.deleteByNurseId(nurseId);
+        for (Long doctorId : doctorIds) {
+            doctorNurseRelationMapper.deleteByDoctorId(doctorId);
             DoctorNurseRelation relation = new DoctorNurseRelation();
             relation.setDoctorId(doctorId);
             relation.setNurseId(nurseId);
