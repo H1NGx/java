@@ -130,6 +130,9 @@ public class DoctorTreatmentController {
         if (drugItems == null || drugItems.isEmpty()) {
             return ActionResult.fail("请至少选择一种药品");
         }
+        if (appointmentId == null) {
+            return ActionResult.fail("开药必须关联正在就诊或住院的预约");
+        }
         Patient patient = patientMapper.selectById(patientId);
         if (patient == null) return ActionResult.fail("患者不存在");
         Doctor doctor = doctorMapper.selectById(doctorId);
@@ -257,6 +260,9 @@ public class DoctorTreatmentController {
         if (patientId == null || doctorId == null || pharmacyId == null) {
             return ActionResult.fail("药品订单信息不完整");
         }
+        if (appointmentId == null) {
+            return ActionResult.fail("开药必须关联正在就诊或住院的预约");
+        }
         Patient patient = patientMapper.selectById(patientId);
         if (patient == null) return ActionResult.fail("患者不存在");
         Doctor doctor = doctorMapper.selectById(doctorId);
@@ -281,14 +287,6 @@ public class DoctorTreatmentController {
             if (record == null) return ActionResult.fail("诊疗记录不存在");
             if (!doctorId.equals(record.getDoctorId()) || !patientId.equals(record.getPatientId())) {
                 return ActionResult.fail("药品订单与诊疗记录不匹配");
-            }
-        }
-
-        if (record == null && appointmentId == null) {
-            MedicalRecord latest = medicalRecordMapper.getLatestRecordByPatientAndDoctor(patientId, doctorId);
-            if (latest != null && ("就诊中".equals(latest.getStatus()) || "住院中".equals(latest.getStatus()))) {
-                record = latest;
-                appointmentId = latest.getAppointmentId();
             }
         }
 

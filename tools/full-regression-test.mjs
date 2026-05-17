@@ -66,6 +66,25 @@ function doctorScheduleRank(status) {
   return 5;
 }
 
+function pad2(value) {
+  return String(value).padStart(2, '0');
+}
+
+function formatLocalDate(date) {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+}
+
+function formatLocalDateTime(date) {
+  return `${formatLocalDate(date)} ${pad2(date.getHours())}:${pad2(date.getMinutes())}:00`;
+}
+
+function futureTodayDateTime(minutesAhead) {
+  const now = new Date();
+  const target = new Date(now.getTime() + minutesAhead * 60 * 1000);
+  assert(formatLocalDate(target) === formatLocalDate(now), 'current time is too late to create a same-day check-in appointment');
+  return formatLocalDateTime(target);
+}
+
 async function step(name, fn) {
   try {
     const value = await fn();
@@ -501,28 +520,40 @@ try {
           'nurse queue same-status rows are not sorted by check-in time');
       }
     }
-    const busyDoctorIds = new Set(queueRows.filter(item => item.status === IN_CONSULTATION).map(item => item.doctorId));
-    const pendingGroups = new Map();
-    for (const row of queueRows.filter(item => item.status === PENDING_VISIT)) {
-      const rows = pendingGroups.get(row.doctorId) || [];
-      rows.push(row);
-      pendingGroups.set(row.doctorId, rows);
-    }
-    const conflictGroup = [...pendingGroups.values()]
-      .find(rows => rows.length >= 2 && !busyDoctorIds.has(rows[0].doctorId));
-    assert(conflictGroup, 'no same-doctor pending appointments for nurse conflict test');
-    const pendingAppointment = conflictGroup[0];
-    const blockedAppointment = conflictGroup[1];
+    const todayAppointmentPatient = new Client('today-check-in-patient');
+    ok(await todayAppointmentPatient.post('/api/auth/patient/login', { username: 'p000901', password: '123456' }),
+      'today check-in patient login');
+    result = ok(await todayAppointmentPatient.post('/api/patient/appointments', {
+      doctorId: 1,
+      departmentId: 1,
+      appointmentDate: futureTodayDateTime(60)
+    }), 'patient create today appointment for check-in');
+    const pendingAppointment = {
+      appointmentId: result.payload.appointmentId,
+      patientId: 901,
+      doctorId: 1
+    };
+
+    const blockedAppointmentPatient = new Client('today-blocked-check-in-patient');
+    ok(await blockedAppointmentPatient.post('/api/auth/patient/login', { username: 'p000902', password: '123456' }),
+      'today blocked check-in patient login');
+    result = ok(await blockedAppointmentPatient.post('/api/patient/appointments', {
+      doctorId: 1,
+      departmentId: 1,
+      appointmentDate: futureTodayDateTime(90)
+    }), 'patient create second today appointment for doctor-busy check');
+    const blockedAppointment = {
+      appointmentId: result.payload.appointmentId,
+      patientId: 902,
+      doctorId: 1
+    };
+
     expectedFail(await nurse.post(`/api/nurse/check-ins/${pendingAppointment.appointmentId}`, {}), 'nurse cannot check in for patient');
-    const checkInPatient = new Client('check-in-patient');
-    const checkInUsername = `p${String(pendingAppointment.patientId).padStart(6, '0')}`;
-    ok(await checkInPatient.post('/api/auth/patient/login', { username: checkInUsername, password: '123456' }), 'check-in patient login');
+    const checkInPatient = todayAppointmentPatient;
     ok(await checkInPatient.post(`/api/patient/appointments/${pendingAppointment.appointmentId}/check-in`, {}), 'patient self check-in');
     await checkInPatient.post('/api/auth/logout', {});
     ok(await nurse.put(`/api/nurse/check-ins/${pendingAppointment.appointmentId}/start`, {}), 'nurse start consultation');
-    const blockedPatient = new Client('blocked-check-in-patient');
-    const blockedUsername = `p${String(blockedAppointment.patientId).padStart(6, '0')}`;
-    ok(await blockedPatient.post('/api/auth/patient/login', { username: blockedUsername, password: '123456' }), 'blocked patient login');
+    const blockedPatient = blockedAppointmentPatient;
     ok(await blockedPatient.post(`/api/patient/appointments/${blockedAppointment.appointmentId}/check-in`, {}), 'blocked patient self check-in');
     await blockedPatient.post('/api/auth/logout', {});
     expectedFail(await nurse.put(`/api/nurse/check-ins/${blockedAppointment.appointmentId}/start`, {}),
@@ -563,7 +594,8 @@ try {
     result = ok(await doctorOne.get('/api/doctor/appointments'), 'doctor default appointments');
     const defaultAppointments = asArray(result.payload.appointments);
     assert(defaultAppointments.length >= 1, 'doctor default appointment list empty');
-    assert(defaultAppointments.every(item => String(item.appointmentDate).startsWith('2026-05-16')),
+    const today = formatLocalDate(new Date());
+    assert(defaultAppointments.every(item => String(item.appointmentDate).startsWith(today)),
       'doctor default appointment list contains non-today appointments');
     assert(defaultAppointments.every(item => !CLOSED_APPOINTMENT_STATUSES.has(item.status)),
       'doctor default appointment list contains closed appointments');
@@ -657,8 +689,37 @@ try {
     arrayOk(await tempOrderDoctor.get('/api/doctor/drugs'), 'doctor drug dictionary', 20);
     arrayOk(await tempOrderDoctor.get('/api/doctor/pharmacies'), 'doctor pharmacy dictionary', 5);
     arrayOk(await tempOrderDoctor.get('/api/doctor/wards'), 'doctor ward dictionary', 1);
+    expectedFail(await tempOrderDoctor.post('/api/doctor/drug-orders', {
+      patientId: tempOrderPatientId,
+      pharmacyId: 1,
+      departmentId: 1,
+      diagnosis: `REGTEST_ORDER_DIAG_${suffix}`,
+      advice: 'temporary outpatient medication advice',
+      medicationInstruction: 'take after meals, review if symptoms persist',
+      drugItems: [{ drugId: 3, quantity: 1 }]
+    }), 'doctor drug order without appointment rejected');
+    ok(await tempOrderPatient.post('/api/auth/patient/login', {
+      username: tempOrderPatientUsername,
+      password: '123456'
+    }), 'temp order patient login for appointment');
+    result = ok(await tempOrderPatient.post('/api/patient/appointments', {
+      doctorId,
+      departmentId: 1,
+      appointmentDate: futureTodayDateTime(120)
+    }), 'temp order patient create today appointment');
+    const tempOrderAppointmentId = result.payload.appointmentId;
+    ok(await tempOrderPatient.post(`/api/patient/appointments/${tempOrderAppointmentId}/check-in`, {}),
+      'temp order patient self check-in');
+    await tempOrderPatient.post('/api/auth/logout', {});
+    const tempOrderNurse = new Client('temp-order-nurse');
+    ok(await tempOrderNurse.post('/api/auth/staff/login', { username: 'nur000001', password: '123456' }),
+      'temp order nurse login');
+    ok(await tempOrderNurse.put(`/api/nurse/check-ins/${tempOrderAppointmentId}/start`, {}),
+      'temp order nurse start consultation');
+    await tempOrderNurse.post('/api/auth/logout', {});
     result = ok(await tempOrderDoctor.post('/api/doctor/drug-orders', {
       patientId: tempOrderPatientId,
+      appointmentId: tempOrderAppointmentId,
       pharmacyId: 1,
       departmentId: 1,
       diagnosis: `REGTEST_ORDER_DIAG_${suffix}`,
