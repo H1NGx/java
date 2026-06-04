@@ -1,3 +1,4 @@
+// Allow the same suite to target either the local backend or an explicitly supplied base URL.
 const base = process.env.EMR_BASE_URL || 'http://localhost:8080';
 const suffix = String(Date.now()).slice(-6);
 
@@ -17,6 +18,7 @@ let pass = 0;
 let fail = 0;
 let mutationCount = 0;
 
+// Track synthetic records so failed runs can still clean up deterministic test data.
 const created = {
   departments: [],
   doctors: [],
@@ -85,6 +87,13 @@ function futureTodayDateTime(minutesAhead) {
   return formatLocalDateTime(target);
 }
 
+function futureDateTime(daysAhead, hour = 9, minute = 0) {
+  const target = new Date();
+  target.setDate(target.getDate() + daysAhead);
+  target.setHours(hour, minute, 0, 0);
+  return formatLocalDateTime(target);
+}
+
 async function step(name, fn) {
   try {
     const value = await fn();
@@ -105,6 +114,7 @@ class Client {
   }
 
   async request(method, path, body) {
+    // Reuse the same cookie jar per logical actor so multi-role and authorization checks are realistic.
     const headers = { Accept: 'application/json' };
     if (this.cookie) headers.Cookie = this.cookie;
     const options = { method, headers };
@@ -187,6 +197,7 @@ async function cleanupWithAdmin() {
 }
 
 try {
+  // Run from public checks into stateful business flows so an early failure prevents deeper mutations.
   await step('public departments read', async () => {
     const departments = arrayOk(await new Client('public').get('/api/auth/departments'), 'department list', 20);
     assert(departments.some(item => item.departmentId === 1), 'department 1 missing');
@@ -449,6 +460,10 @@ try {
 
   await step('patient register/login/profile/appointment CRUD/self delete', async () => {
     patientMain = new Client('patient-main');
+    const appointmentDayOne = futureDateTime(7, 9, 0);
+    const appointmentDayOneAlt = futureDateTime(7, 10, 0);
+    const appointmentDayTwo = futureDateTime(8, 9, 0);
+    const appointmentDayTwoDate = appointmentDayTwo.slice(0, 10);
     let result = ok(await patientMain.post('/api/auth/patient/register', {
       name: `REGTEST_SELF_PATIENT_${suffix}`,
       idCard: `320101199501${suffix.padStart(6, '0')}`,
@@ -471,14 +486,14 @@ try {
     result = ok(await patientMain.post('/api/patient/appointments', {
       doctorId: 1,
       departmentId: 1,
-      appointmentDate: '2026-05-18 09:00:00'
+      appointmentDate: appointmentDayOne
     }), 'patient create appointment');
     const appointmentId = result.payload.appointmentId;
     patientMainAppointments.push(appointmentId);
     expectedFail(await patientMain.post('/api/patient/appointments', {
       doctorId: 1,
       departmentId: 1,
-      appointmentDate: '2026-05-18 10:00:00'
+      appointmentDate: appointmentDayOneAlt
     }), 'duplicate patient doctor day rejected');
     result = ok(await patientMain.get('/api/patient/appointments'), 'patient appointment list after create');
     assert(asArray(result.payload.appointments).some(item => item.appointmentId === appointmentId), 'created appointment not listed');
@@ -488,12 +503,12 @@ try {
     result = ok(await patientMain.post('/api/patient/appointments', {
       doctorId: 1,
       departmentId: 1,
-      appointmentDate: '2026-05-19 09:00:00'
+      appointmentDate: appointmentDayTwo
     }), 'patient create appointment for admin cancel');
     const adminCancelAppointmentId = result.payload.appointmentId;
     patientMainAppointments.push(adminCancelAppointmentId);
-    result = ok(await admin.get(`/api/admin/appointments?status=${encodeURIComponent(PENDING_VISIT)}&departmentId=1&date=2026-05-19`), 'admin appointment query by status department date');
-    assert(asArray(result.payload.appointments).every(item => String(item.appointmentDate).startsWith('2026-05-19')),
+    result = ok(await admin.get(`/api/admin/appointments?status=${encodeURIComponent(PENDING_VISIT)}&departmentId=1&date=${appointmentDayTwoDate}`), 'admin appointment query by status department date');
+    assert(asArray(result.payload.appointments).every(item => String(item.appointmentDate).startsWith(appointmentDayTwoDate)),
       'admin appointment date filter returned another date');
     ok(await admin.put(`/api/admin/appointments/${adminCancelAppointmentId}/cancel`, {}), 'admin cancel appointment');
     ok(await patientMain.delete(`/api/patient/appointments/${adminCancelAppointmentId}`), 'patient delete admin-cancelled appointment');

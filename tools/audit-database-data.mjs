@@ -40,24 +40,15 @@ function rows(output) {
   return output.split(/\r?\n/).map(line => line.split('\t'));
 }
 
-const mojibake = [
-  '鍐', '绉', '鐢', '寰', '宸', '灏', '浣', '鈩',
-  '鎮', '妤', '璇', '楂', '闂', '鍖'
-];
-
-function mojibakePredicate(expression) {
-  return mojibake.map(token => `${expression} LIKE '%${token}%'`).join(' OR ');
-}
-
 const textChecks = [
-  `(SELECT COUNT(*) FROM department WHERE ${mojibakePredicate("CONCAT_WS(' ', name, location, contact)")})`,
-  `(SELECT COUNT(*) FROM patients WHERE ${mojibakePredicate("CONCAT_WS(' ', name, gender, contact, id_card)")})`,
-  `(SELECT COUNT(*) FROM doctors WHERE ${mojibakePredicate("CONCAT_WS(' ', name, gender, contact, id_card)")})`,
-  `(SELECT COUNT(*) FROM nurses WHERE ${mojibakePredicate("CONCAT_WS(' ', name, gender, contact, id_card)")})`,
-  `(SELECT COUNT(*) FROM medications WHERE ${mojibakePredicate("CONCAT_WS(' ', name, specification)")})`,
-  `(SELECT COUNT(*) FROM pharmacies WHERE ${mojibakePredicate("CONCAT_WS(' ', name, location, contact)")})`,
-  `(SELECT COUNT(*) FROM medical_records WHERE ${mojibakePredicate("CONCAT_WS(' ', diagnosis, treatment_plan, prescription_content, status)")})`,
-  `(SELECT COUNT(*) FROM nursing_records WHERE ${mojibakePredicate("CONCAT_WS(' ', vital_signs, content)")})`
+  `(SELECT COUNT(*) FROM department WHERE CONCAT_WS(' ', name, location, contact) REGEXP '[?�]')`,
+  `(SELECT COUNT(*) FROM patients WHERE CONCAT_WS(' ', name, gender, contact, id_card) REGEXP '[?�]')`,
+  `(SELECT COUNT(*) FROM doctors WHERE CONCAT_WS(' ', name, gender, contact, id_card) REGEXP '[?�]')`,
+  `(SELECT COUNT(*) FROM nurses WHERE CONCAT_WS(' ', name, gender, contact, id_card) REGEXP '[?�]')`,
+  `(SELECT COUNT(*) FROM medications WHERE CONCAT_WS(' ', name, specification) REGEXP '[?�]')`,
+  `(SELECT COUNT(*) FROM pharmacies WHERE CONCAT_WS(' ', name, location, contact) REGEXP '[?�]')`,
+  `(SELECT COUNT(*) FROM medical_records WHERE CONCAT_WS(' ', diagnosis, treatment_plan, prescription_content, status) REGEXP '[?�]')`,
+  `(SELECT COUNT(*) FROM nursing_records WHERE CONCAT_WS(' ', vital_signs, content) REGEXP '[?�]')`
 ];
 
 const issueSql = `
