@@ -5,7 +5,7 @@ const repoRoot = process.cwd()
 const sourceSqlPath = process.env.ORIGINAL_HEALTH_SQL
   ? path.resolve(process.env.ORIGINAL_HEALTH_SQL)
   : 'D:\\Grade3\\企业级应用开发\\第八组-电子医疗记录系统\\代码与uml图\\health.sql'
-const outputSqlPath = path.resolve(repoRoot, 'backend', 'src', 'main', 'resources', 'sql', 'init.sql')
+const outputSqlPath = path.resolve(repoRoot, 'backend', 'src', 'main', 'resources', 'sql', 'final-database.sql')
 
 const source = fs.readFileSync(sourceSqlPath, 'utf8')
 
